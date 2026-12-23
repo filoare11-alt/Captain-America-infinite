@@ -270,10 +270,15 @@
   #btn-shield { grid-column: 2; grid-row: 2; width: var(--btn-md); height: var(--btn-md); background: linear-gradient(145deg, #2563eb, #0d46a8); }
   #btn-shield.empowered { border-color: #facc15; box-shadow: 0 0 16px #22d3ee, 0 5px 0 #13162b; }
   #btn-shield.charging { border-color: #facc15; box-shadow: 0 0 18px #facc15, 0 5px 0 #13162b; }
+  #btn-shield.in-flight { opacity: 0.45; filter: grayscale(0.5); }
   #shield-pips { position: absolute; bottom: -11px; left: 50%; transform: translateX(-50%); display: flex; gap: 3px; pointer-events: none; }
   .sh-pip { width: 8px; height: 8px; border-radius: 50%; background: #e2e8f0; border: 1.5px solid #13162b; }
   .sh-pip.bonus { background: #22d3ee; border-color: #facc15; display: none; }
   #btn-dodge { grid-column: 1; grid-row: 3; width: var(--btn-sm); height: var(--btn-sm); background: linear-gradient(145deg, #10b981, #047857); }
+  #btn-dodge svg.ring { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; }
+  #btn-dodge.cooldown { opacity: 0.58; filter: grayscale(0.55); }
+  #btn-dodge.cooldown .dodge-icon { display: none; }
+  #btn-dodge.cooldown #dodge-label { font-size: clamp(12px, 2.5vmin, 15px); color: #facc15; margin-top: 0; }
   #btn-guard { grid-column: 2; grid-row: 3; width: var(--btn-md); height: var(--btn-md); background: linear-gradient(145deg, #0ea5e9, #0369a1); }
   #btn-guard.holding { background: #22d3ee; color: #13162b; }
   #btn-attack { grid-column: 3; grid-row: 3; width: var(--btn-lg); height: var(--btn-lg); background: linear-gradient(145deg, #f43f5e, #d9162e); }
@@ -416,8 +421,9 @@
       <div id="shield-pips"><i class="sh-pip"></i><i class="sh-pip"></i><i class="sh-pip"></i><i class="sh-pip bonus"></i></div>
     </button>
     <button class="act-btn" id="btn-dodge" type="button">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4 12h12m0 0l-4-4m4 4l-4 4"/></svg>
-      <span>SCHIVA</span>
+      <svg class="ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="27" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="4"/><circle id="dodge-ring" cx="30" cy="30" r="27" fill="none" stroke="#34d399" stroke-width="4" stroke-dasharray="169.6" stroke-dashoffset="0"/></svg>
+      <svg class="dodge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M4 12h12m0 0l-4-4m4 4l-4 4"/></svg>
+      <span id="dodge-label">SCHIVA</span>
     </button>
     <button class="act-btn" id="btn-guard" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6l7-3z"/></svg>
@@ -1584,15 +1590,18 @@
     var timeSinceLastEnemyAttack = 0;
     var keys = {};
 
+    var DODGE_COOLDOWN = 3.0;
+    var SHIELD_RETURN_SPEED = 12; // prima era 32 (più basso = più lento)
+    var SHIELD_RETURN_DELAY = 0.30; // breve frenata prima del rientro
     var player = {
       x: 0, y: 0, z: 5, rot: Math.PI,
       hp: 100, maxHp: 100, rallyHp: 100, stamina: 100, maxStamina: 100, ult: 0,
-      state: 'idle', guarding: false, parryWin: 0, counterWin: 0, dodgeT: 0, dodgeDirX: 0, dodgeDirZ: 1,
+      state: 'idle', guarding: false, parryWin: 0, counterWin: 0, dodgeT: 0, dodgeCD: 0, dodgeDirX: 0, dodgeDirZ: 1,
       comboIndex: 0, comboWindowTimer: 0, comboBuffered: false, atkMove: null, atkT: 0, atkHitsDone: 0, locked: null
     };
     var shield = {
       state: 'HAND', x: 0, y: 1.45, z: 0, vx: 0, vz: 0,
-      bouncesLeft: 3, maxBounces: 3, bounceCount: 0, flightT: 0, banked: false, charged: false, empowered: false, hitIds: new Set()
+      bouncesLeft: 3, maxBounces: 3, bounceCount: 0, flightT: 0, returnDelay: 0, banked: false, charged: false, empowered: false, hitIds: new Set()
     };
     var shieldSpamHeat = 0, shieldSpamDecayT = 0, meleeChargeCount = 0, shieldEmpowered = false, shieldCharging = false;
     var shieldHoldTimer = null, atkHoldTimer = null, atkHeldBreak = false;
@@ -1648,8 +1657,10 @@
 
     function updateShieldPips() {
       var btn = document.getElementById('btn-shield'); if (!btn) return;
-      btn.classList.toggle('empowered', shieldEmpowered && shield.state === 'HAND');
-      btn.classList.toggle('charging', shieldCharging && shield.state === 'HAND');
+      var inHand = shield.state === 'HAND';
+      btn.classList.toggle('in-flight', !inHand);
+      btn.classList.toggle('empowered', shieldEmpowered && inHand);
+      btn.classList.toggle('charging', shieldCharging && inHand);
       var bonus = document.querySelector('#shield-pips .sh-pip.bonus');
       if (bonus) bonus.style.display = (shieldEmpowered || shieldCharging) ? 'block' : 'none';
     }
@@ -1780,7 +1791,9 @@
       pendingSpawns.forEach(function(ps) { scene.remove(ps.ring); }); pendingSpawns = [];
       threatLayer.innerHTML = '';
       spawnDirector.active = false; spawnDirector.remainingQueue = [];
-      shield.state = 'HAND'; flyShield.group.visible = false; handShield.group.visible = true;
+      shield.state = 'HAND'; shield.returnDelay = 0; player.dodgeCD = 0;
+      flyShield.group.visible = false; handShield.group.visible = true;
+      updateShieldPips();
     }
 
     function startRun(type, bIdx) {
@@ -1925,16 +1938,30 @@
       shield.state = 'FLYING'; shield.x = player.x + dx * 1.1; shield.y = 1.45; shield.z = player.z + dz * 1.1;
       shield.vx = dx * (isChg ? 35 : 28); shield.vz = dz * (isChg ? 35 : 28);
       shield.maxBounces = maxCap; shield.bouncesLeft = maxCap; shield.bounceCount = 0;
-      shield.flightT = 0; shield.banked = false; shield.charged = isChg; shield.empowered = isEmp; shield.hitIds.clear();
+      shield.flightT = 0; shield.returnDelay = 0; shield.banked = false; shield.charged = isChg; shield.empowered = isEmp; shield.hitIds.clear();
       handShield.group.visible = false; flyShield.group.visible = true; updateStepBadge();
       sfx.clang(isChg ? 3 : 0);
       if (isEmp) spawnPop('POTENZIATO!', '#22d3ee', player.x, 2.7, player.z);
       else if (isChg) spawnPop('CARICA! MAX 4', '#facc15', player.x, 2.7, player.z);
     }
-    function returnShield() { if (shield.state === 'FLYING') { shield.state = 'RETURNING'; sfx.clang(shield.bounceCount); } }
+    function returnShield() {
+      if (shield.state === 'FLYING') {
+        shield.state = 'RETURNING';
+        shield.returnDelay = SHIELD_RETURN_DELAY;
+        sfx.clang(shield.bounceCount);
+      }
+    }
     function guardDown() { if (mode !== 'PLAY') return; if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.15); } player.guarding = true; player.state = 'guard'; player.parryWin = curDiff().parry; document.getElementById('btn-guard').classList.add('holding'); }
     function guardUp() { player.guarding = false; if (player.state === 'guard') player.state = 'idle'; document.getElementById('btn-guard').classList.remove('holding'); }
-    function triggerDodge() { if (mode !== 'PLAY' || player.state === 'dodge') return; if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.15); } player.state = 'dodge'; player.dodgeT = 0.30; var mv = getMoveVec(); player.dodgeDirX = mv.len > 0.1 ? mv.x : Math.sin(player.rot); player.dodgeDirZ = mv.len > 0.1 ? mv.z : Math.cos(player.rot); sfx.whoosh(); }
+    function triggerDodge() {
+      if (mode !== 'PLAY' || player.state === 'dodge' || player.dodgeCD > 0) return;
+      if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.15); }
+      player.state = 'dodge'; player.dodgeT = 0.30; player.dodgeCD = DODGE_COOLDOWN;
+      var mv = getMoveVec();
+      player.dodgeDirX = mv.len > 0.1 ? mv.x : Math.sin(player.rot);
+      player.dodgeDirZ = mv.len > 0.1 ? mv.z : Math.cos(player.rot);
+      sfx.whoosh();
+    }
     function triggerOnda() { if (mode !== 'PLAY' || player.ult < 100) return; player.ult = 0; flashSpeed(); sfx.boom(); shake = 0.65; spawnPop('KRAKOOM!', '#facc15', player.x, 2.8, player.z); enemies.forEach(function(e) { if (e.alive && Math.hypot(e.x - player.x, e.z - player.z) < 13) damageEnemy(e, 95, 90, 'SHIELD', 11, 3.0); }); }
     function toggleLock() { player.locked = (player.locked && player.locked.alive) ? null : findBestTarget(30); document.getElementById('lock-btn').classList.toggle('active', !!player.locked); }
 
@@ -2108,6 +2135,7 @@
 
         if (player.parryWin > 0) player.parryWin -= rawDt;
         if (player.counterWin > 0) player.counterWin -= rawDt;
+        if (player.dodgeCD > 0) player.dodgeCD = Math.max(0, player.dodgeCD - rawDt);
         if (comboTimer > 0) { comboTimer -= dt; if (comboTimer <= 0) comboHits = 0; }
         if (shieldSpamDecayT > 0) shieldSpamDecayT -= dt; else if (shieldSpamHeat > 0) shieldSpamHeat = Math.max(0, shieldSpamHeat - dt * 0.9);
         if (!player.guarding) player.stamina = Math.min(player.maxStamina, player.stamina + 22 * dt);
@@ -2211,7 +2239,7 @@
         // Horizontal Boomerang Shield
         if (shield.state === 'FLYING' || shield.state === 'RETURNING') {
           shield.flightT += dt; shield.x += shield.vx * dt; shield.z += shield.vz * dt;
-          flyShield.group.position.set(shield.x, shield.y, shield.z); flyShield.group.rotation.z += dt * 26;
+          flyShield.group.position.set(shield.x, shield.y, shield.z); flyShield.group.rotation.z += dt * (shield.state === 'RETURNING' ? 14 : 26);
           if (shield.state === 'FLYING' && shield.flightT >= 2.4) returnShield();
           pillars.forEach(function(pl) {
             var dx = shield.x - pl.x, dz = shield.z - pl.z, d = Math.hypot(dx, dz);
@@ -2261,9 +2289,18 @@
               }
             });
           } else {
-            var rx = player.x - shield.x, rz = player.z - shield.z, rd = Math.hypot(rx, rz) || 1;
-            shield.vx = (rx / rd) * 32; shield.vz = (rz / rd) * 32;
-            if (rd < 1.35) { shield.state = 'HAND'; flyShield.group.visible = false; handShield.group.visible = true; updateStepBadge(); }
+            if (shield.returnDelay > 0) {
+              shield.returnDelay -= dt;
+              var brake = Math.pow(0.004, dt);
+              shield.vx *= brake; shield.vz *= brake;
+              var sd = Math.hypot(shield.x, shield.z);
+              if (sd > DECK_R - 0.6) { shield.x = (shield.x / sd) * (DECK_R - 0.6); shield.z = (shield.z / sd) * (DECK_R - 0.6); }
+            } else {
+              var rx = player.x - shield.x, rz = player.z - shield.z, rd = Math.hypot(rx, rz) || 1;
+              shield.vx = (rx / rd) * SHIELD_RETURN_SPEED;
+              shield.vz = (rz / rd) * SHIELD_RETURN_SPEED;
+              if (rd < 1.35) { shield.state = 'HAND'; flyShield.group.visible = false; handShield.group.visible = true; updateStepBadge(); }
+            }
           }
         }
 
@@ -2441,6 +2478,13 @@ e.anim.spinParts.forEach(function(sp) { sp.m.rotation[sp.axis] += dt * sp.spd; }
         document.getElementById('bar-ult').style.width = player.ult + '%';
         var ultRing = document.getElementById('ult-ring'); if (ultRing) ultRing.setAttribute('stroke-dashoffset', String(169.6 * (1 - player.ult / 100)));
         document.getElementById('btn-surge').classList.toggle('ready', player.ult >= 100);
+        var dodgeBtn = document.getElementById('btn-dodge');
+        var dodgeRing = document.getElementById('dodge-ring');
+        var dodgeLabel = document.getElementById('dodge-label');
+        var dodgeCooling = player.dodgeCD > 0;
+        dodgeBtn.classList.toggle('cooldown', dodgeCooling);
+        if (dodgeRing) dodgeRing.setAttribute('stroke-dashoffset', String(169.6 * (player.dodgeCD / DODGE_COOLDOWN)));
+        if (dodgeLabel) dodgeLabel.textContent = dodgeCooling ? (Math.ceil(player.dodgeCD * 10) / 10).toFixed(1) + 's' : 'SCHIVA';
         document.getElementById('shield-pill').textContent = shield.state === 'HAND' ? 'SCUDO OK' : 'IN VOLO';
         document.getElementById('combo-count').textContent = comboHits + ' COLPI';
         document.getElementById('score-val').textContent = score + ' PT';
