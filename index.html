@@ -342,6 +342,11 @@
 
   #skin-grid .card-item { min-height: 92px; text-align: left; }
   #skin-grid .card-item small { line-height: 1.28; white-space: normal; }
+  /* rifinitura HUD */
+  .act-btn { transition: transform .12s ease, box-shadow .18s ease, filter .18s ease; }
+  .act-btn::before { content: ""; position: absolute; inset: 3px 3px 45%; border-radius: inherit; background: linear-gradient(rgba(255,255,255,.28), rgba(255,255,255,0)); pointer-events: none; }
+  .card-item { transition: transform .15s ease, filter .15s ease; }
+  .card-item:active { transform: scale(.97); }
 </style>
 </head>
 <body>
@@ -690,10 +695,11 @@
       { id: 'hupper', name: '2/7 • MONTANTE DEL TUONO', dmg: 43, post: 34, range: 3.8, dur: 0.36, hitAt: 0.13, hs: 0.075, step: 0.30, pop: 'KRAK!', col: '#bfdbfe', kb: 3.2, lift: 8.5, hits: 1, pitch: 95 },
       { id: 'spin', name: '3/7 • CALCIO CIRCOLARE', dmg: 29, post: 22, range: 4.0, dur: 0.35, hitAt: 0.14, hs: 0.058, step: 0.28, pop: 'WHAM!', col: '#facc15', kb: 6.2, lift: 1.2, hits: 1, pitch: 210 },
       { id: 'hspin', name: '4/7 • TURBINE DI ASGARD', dmg: 35, post: 28, range: 4.6, dur: 0.46, hitAt: 0.15, hs: 0.06, step: 0.22, pop: 'BOOM!', col: '#60a5fa', kb: 7.0, lift: 2.0, hits: 2, pitch: 145 },
-      { id: 'drop', name: '5/7 • CALCIO DOPPIO VOLANTE', dmg: 38, post: 32, range: 4.2, dur: 0.42, hitAt: 0.18, hs: 0.072, step: 0.44, pop: 'SMASH!', col: '#22d3ee', kb: 11.0, lift: 2.2, hits: 1, src: 'BREAK', pitch: 155 },
+      { id: 'clash', name: '5/7 • RINTOCCO DI VIBRANIO', dmg: 38, post: 32, range: 4.2, dur: 0.42, hitAt: 0.18, hs: 0.072, step: 0.44, pop: 'SMASH!', col: '#22d3ee', kb: 11.0, lift: 2.2, hits: 1, src: 'BREAK', pitch: 155 },
       { id: 'hsmash', name: '6/7 • SCHIANTO CORAZZATO', dmg: 52, post: 44, range: 4.4, dur: 0.43, hitAt: 0.18, hs: 0.085, step: 0.42, pop: 'CRASH!', col: '#dbeafe', kb: 11.5, lift: 2.8, hits: 1, pitch: 75 },
       { id: 'hslam', name: '7/7 • TEMPESTA DI MJOLNIR!', dmg: 82, post: 68, range: 5.5, dur: 0.66, hitAt: 0.38, hs: 0.12, step: 0.40, pop: 'THUNDERCLAP!', col: '#facc15', kb: 15.0, lift: 5.5, hits: 1, pitch: 48 }
     ];
+    ENDGAME_COMBO.forEach(function(m) { m.dur *= 1.12; m.hitAt *= 1.12; });
 
     var BARE_COMBO = [
       { id: 'bjab',  name: '1/4 • DIRETTISSIMO',       dmg: 15, post: 10, range: 2.9, dur: 0.21, hitAt: 0.07, hs: 0.032, step: 0.20, pop: 'POW!',   col: '#22d3ee', kb: 1.8, lift: 0,   hits: 1, pitch: 195 },
@@ -760,7 +766,7 @@
     catch (e1) { renderer = new THREE.WebGLRenderer({ antialias: false }); }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.innerHTML = '';
@@ -790,6 +796,7 @@
     sunLight.shadow.camera.near = 2; sunLight.shadow.camera.far = 90;
     var scB = 26; sunLight.shadow.camera.left = -scB; sunLight.shadow.camera.right = scB; sunLight.shadow.camera.top = scB; sunLight.shadow.camera.bottom = -scB;
     scene.add(sunLight);
+    var rimLight = new THREE.DirectionalLight(0x6fb4ff, 0.95); rimLight.position.set(-16, 12, -20); scene.add(rimLight);
 
     function testShaderProgram(gl, vertBody, fragBody) {
       try {
@@ -872,7 +879,7 @@
       opts = opts || {};
       var th = THEMES[save.theme] || THEMES.TRAMONTO;
       if (realLook) {
-        return new THREE.MeshStandardMaterial({ color: hex, map: opts.map || null, roughness: 0.46, metalness: 0.42, envMapIntensity: 0.9,
+        return new THREE.MeshStandardMaterial({ color: hex, map: opts.map || null, roughness: 0.4, metalness: 0.28, envMapIntensity: 1.15,
           side: opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide });
       }
       if (!comicShaderOK) {
@@ -1246,11 +1253,11 @@
           fragmentShader: 'uniform sampler2D t; uniform sampler2D g; varying vec2 vUv;' +
             'void main(){ vec2 q = vUv - .5;' +
             'vec2 ab = vec2(0.);' +
-            'vec3 c = vec3(texture2D(t,vUv+ab).r, texture2D(t,vUv).g, texture2D(t,vUv-ab).b) + texture2D(g,vUv).rgb * .6;' +
-            'float l = dot(c, vec3(.3,.6,.1)); c = mix(vec3(l), c, 1.04);' +
+            'vec3 c = vec3(texture2D(t,vUv+ab).r, texture2D(t,vUv).g, texture2D(t,vUv-ab).b) + texture2D(g,vUv).rgb * .45;' +
+            'float l = dot(c, vec3(.3,.6,.1)); c = mix(vec3(l), c, 1.16);' +
             'c += mix(vec3(-.02,.005,.035), vec3(.035,.012,-.025), smoothstep(.15,.85,l));' +
             'c = (c - .5) * 1.08 + .5; c *= 1. - dot(q,q) * .55;' +
-            'c += (fract(sin(dot(vUv, vec2(12.9898,78.233))) * 43758.5453) - .5) * .025;' +
+            'c += (fract(sin(dot(vUv, vec2(12.9898,78.233))) * 43758.5453) - .5) * .006;' +
             'gl_FragColor = vec4(c,1.); }' })
       };
     }
@@ -1292,7 +1299,7 @@
       rainPos.set([rx, ry, rz, rx + 0.08, ry + 0.7, rz], ri * 6);
     }
     var rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-    var rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0x9cc8ff, transparent: true, opacity: 0.38, depthWrite: false }));
+    var rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: 0x9cc8ff, transparent: true, opacity: 0.22, depthWrite: false }));
     rain.frustumCulled = false; scene.add(rain);
     var rainLast = performance.now(), corpses = [];
     function weather() {
@@ -1401,8 +1408,8 @@
       var wMat = new THREE.MeshStandardMaterial({ color: 0xf5f7fc, map: brushedShieldTex, roughness: 0.22, metalness: 0.82, side: THREE.DoubleSide });
       var bMat = new THREE.MeshStandardMaterial({ color: 0x0d429e, map: brushedShieldTex, roughness: 0.26, metalness: 0.76, side: THREE.DoubleSide });
       var rimMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.90 });
-      var backMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, map: brushedShieldTex, roughness: 0.34, metalness: 0.82, side: THREE.DoubleSide });
-      var strapMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.78, metalness: 0.08 });
+      var backMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, map: brushedShieldTex, roughness: 0.34, metalness: 0.82, side: THREE.DoubleSide });
+      var strapMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78, metalness: 0.08 });
       var buckleMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.30, metalness: 0.85 });
 
       function dishZ(r) { return 0.17 * s * (1 - (r / (0.68 * s)) * (r / (0.68 * s))); }
@@ -1599,13 +1606,17 @@
     var bootSoleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.12 });
 
     // Busto a V atletico con pettorali scolpiti e collare
+    function muscle(pts, mat) {
+      var curve = new THREE.SplineCurve(pts.map(function(q) { return new THREE.Vector2(q[1], q[0]); }));
+      var m = new THREE.Mesh(new THREE.LatheGeometry(curve.getPoints(24), 18), mat); m.castShadow = true; return m;
+    }
     var torsoPts = [
-      new THREE.Vector2(0.01, 0.90), new THREE.Vector2(0.28, 0.96), new THREE.Vector2(0.30, 1.14),
-      new THREE.Vector2(0.37, 1.32), new THREE.Vector2(0.45, 1.48), new THREE.Vector2(0.50, 1.66),
+      new THREE.Vector2(0.01, 0.90), new THREE.Vector2(0.26, 0.96), new THREE.Vector2(0.255, 1.14),
+      new THREE.Vector2(0.33, 1.32), new THREE.Vector2(0.44, 1.49), new THREE.Vector2(0.48, 1.66),
       new THREE.Vector2(0.37, 1.80), new THREE.Vector2(0.15, 1.85)
     ];
     var torso = new THREE.Mesh(new THREE.LatheGeometry(torsoPts, 24), torsoMat);
-    torso.scale.z = 0.82; torso.castShadow = true; capBody.add(torso);
+    torso.scale.z = 0.72; torso.castShadow = true; capBody.add(torso);
 
     [-0.17, 0.17].forEach(function(px) {
       var pec = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 10), cMats.p);
@@ -1621,20 +1632,14 @@
     }
     cStarSh.closePath();
     var cStar = new THREE.Mesh(new THREE.ExtrudeGeometry(cStarSh, { depth: 0.028, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.005, bevelSegments: 1 }), cMats.a);
-    cStar.position.set(0, 1.55, 0.40); capBody.add(cStar);
+    cStar.position.set(0, 1.55, 0.345); capBody.add(cStar);
+    var bStar = new THREE.Mesh(cStar.geometry, cMats.a); bStar.position.set(0, 1.56, -0.36); bStar.rotation.y = Math.PI; bStar.scale.setScalar(1.35); capBody.add(bStar);
 
     // Imbracatura tattica in cuoio su spalle e schiena (ben visibile dalla camera posteriore)
     [-0.22, 0.22].forEach(function(hx) {
       var fStrap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.76, 0.065), cMats.l);
       fStrap.position.set(hx, 1.40, 0.34); fStrap.rotation.z = hx < 0 ? -0.18 : 0.18; capBody.add(fStrap);
-      var bStrap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.075), cMats.l);
-      bStrap.position.set(hx, 1.40, -0.35); bStrap.rotation.z = hx < 0 ? 0.18 : -0.18; capBody.add(bStrap);
-      var shStrap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.68), cMats.l);
-      shStrap.position.set(hx * 1.15, 1.76, 0.0); capBody.add(shStrap);
     });
-    var backPack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.09), cMats.l);
-    backPack.position.set(0, 1.46, -0.39); capBody.add(backPack);
-
     // Cintura tattica multi-tasca con fibbia in ottone
     var belt = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.13, 20), cMats.l);
     belt.position.y = 0.99; belt.scale.z = 0.86; capBody.add(belt);
@@ -1699,10 +1704,13 @@
       var ag = new THREE.Group(); ag.position.set(side * 0.54, 1.64, 0);
       var pauld = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 10), cMats.p); pauld.position.y = 0.04; ag.add(pauld);
       var redTrim = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.022, 8, 16), cMats.s); redTrim.rotation.x = Math.PI * 0.5; redTrim.position.y = -0.08; ag.add(redTrim);
-      var uArm = makeLimb(0.135, 0.112, 0.58, cMats.p); uArm.position.y = -0.02; ag.add(uArm);
-      var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.114, 0.09, 12), cMats.s); cuff.position.y = -0.24; ag.add(cuff);
-      var glove = new THREE.Mesh(new THREE.CylinderGeometry(0.110, 0.095, 0.24, 12), cMats.s); glove.position.y = -0.39; ag.add(glove);
-      var fist = new THREE.Mesh(new THREE.SphereGeometry(0.105, 12, 10), cMats.s); fist.position.y = -0.53; ag.add(fist);
+      var uArm = muscle([[-0.27,0.095],[-0.16,0.14],[-0.08,0.115],[0.01,0.165],[0.09,0.14],[0.14,0.01]], cMats.p); ag.add(uArm);
+      var fore = new THREE.Group(); fore.position.y = -0.24; ag.add(fore); ag.userData.fore = fore;
+      fore.add(new THREE.Mesh(new THREE.SphereGeometry(0.112, 12, 10), cMats.p));
+      var fa = muscle([[-0.2,0.08],[-0.13,0.098],[-0.04,0.13],[0.03,0.095]], cMats.p); fore.add(fa);
+      var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.11, 0.08, 12), cMats.s); cuff.position.y = -0.06; fore.add(cuff);
+      var glove = new THREE.Mesh(new THREE.CylinderGeometry(0.110, 0.095, 0.2, 12), cMats.s); glove.position.y = -0.17; fore.add(glove);
+      var fist = new THREE.Mesh(new THREE.SphereGeometry(0.112, 12, 10), cMats.s); fist.position.y = -0.29; fore.add(fist);
       capBody.add(ag);
       return ag;
     }
@@ -1712,12 +1720,14 @@
     // Gambe con stivali poggiati esattamente a terra (y = 0.00 dall'anca y = 0.90)
     function buildCapLeg(side) {
       var lg = new THREE.Group(); lg.position.set(side * 0.19, 0.90, 0);
-      var thigh = makeLimb(0.155, 0.125, 0.46, cMats.p); thigh.position.y = -0.23; lg.add(thigh);
+      var thigh = muscle([[-0.48,0.11],[-0.36,0.132],[-0.2,0.18],[-0.06,0.175],[0.06,0.1]], cMats.p); lg.add(thigh);
       var knee = new THREE.Mesh(new THREE.SphereGeometry(0.128, 12, 10), cMats.p); knee.position.set(0, -0.45, 0.07); knee.scale.set(0.95, 1.0, 0.72); lg.add(knee);
-      var bCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.140, 0.124, 0.09, 14), cMats.s); bCuff.position.y = -0.50; lg.add(bCuff);
-      var shin = new THREE.Mesh(new THREE.CylinderGeometry(0.124, 0.110, 0.30, 12), cMats.s); shin.position.y = -0.66; shin.castShadow = true; lg.add(shin);
-      var boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.38), cMats.s); boot.position.set(0, -0.80, 0.07); boot.castShadow = true; lg.add(boot);
-      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.05, 0.40), bootSoleMat); sole.position.set(0, -0.875, 0.07); lg.add(sole);
+      var low = new THREE.Group(); low.position.y = -0.45; lg.add(low); lg.userData.knee = low;
+      var bCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.140, 0.124, 0.09, 14), cMats.s); bCuff.position.y = -0.50; low.add(bCuff);
+      var shin = muscle([[-0.8,0.095],[-0.72,0.11],[-0.6,0.155],[-0.5,0.125]], cMats.s); low.add(shin);
+      var boot = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.38), cMats.s); boot.position.set(0, -0.80, 0.07); boot.castShadow = true; low.add(boot);
+      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.05, 0.40), bootSoleMat); sole.position.set(0, -0.875, 0.07); low.add(sole);
+      low.children.forEach(function(o) { o.position.y += 0.45; });
       capBody.add(lg);
       return lg;
     }
@@ -1765,7 +1775,7 @@
 
     var handShield = buildShield(0.92);
     // Scudo montato sul braccio SINISTRO (mano sinistra).
-    handShield.group.position.set(-0.16, -0.24, 0.26); handShield.group.rotation.y = -Math.PI * 0.32; armL.add(handShield.group);
+    handShield.group.position.set(-0.16, -0.24, 0.26); handShield.group.rotation.y = -Math.PI * 0.32; armL.userData.fore.add(handShield.group);
     var flyShieldPivot = new THREE.Group();
     flyShieldPivot.rotation.order = 'YXZ';
     flyShieldPivot.visible = false;
@@ -1790,21 +1800,18 @@
     var handMjolnir = buildMjolnir(0.88);
     // Mjolnir montato sul braccio DESTRO (mano destra).
     // Impugnatura allineata al guanto, con il manico che attraversa il pugno.
-    handMjolnir.position.set(0.015,-0.17,0.015);
-    handMjolnir.rotation.set(0,0,0);
-    armR.add(handMjolnir); handMjolnir.visible=false;
+    handMjolnir.position.set(0,-0.70,0.36);
+    handMjolnir.rotation.set(2.0,Math.PI/2,0); // impugnatura nel pugno, testa in avanti
+    armR.userData.fore.add(handMjolnir); handMjolnir.visible=false;
     // Fulmini persistenti attorno alla testa del martello: piccoli archi geometrici animati.
     function addMjolnirLightning(hammer, scale) {
       var electric = new THREE.Group(); hammer.add(electric);
       var boltMats = [];
-      for (var bi=0; bi<5; bi++) {
-        var pts=[]; var ang=bi*Math.PI*2/5; var rad=0.23*scale;
-        pts.push(new THREE.Vector3(Math.cos(ang)*rad,0.18*scale,Math.sin(ang)*rad));
-        for(var bj=1; bj<5; bj++){ var a=ang+(Math.random()-0.5)*0.7; var rr=rad+(Math.random()-0.5)*0.12*scale; pts.push(new THREE.Vector3(Math.cos(a)*rr,(0.18-bj*0.095)*scale,Math.sin(a)*rr)); }
-        pts.push(new THREE.Vector3(Math.cos(ang+0.35)*rad*1.35,-0.28*scale,Math.sin(ang+0.35)*rad*1.35));
-        var geo=new THREE.BufferGeometry().setFromPoints(pts); var mat=new THREE.LineBasicMaterial({color:bi%2?0x60a5fa:0xe0f2fe,transparent:true,opacity:0.88, blending:THREE.AdditiveBlending});
-        var line=new THREE.Line(geo,mat); electric.add(line); boltMats.push(mat);
-      }
+      [0, Math.PI].forEach(function(a, i) {
+        var mat = new THREE.MeshBasicMaterial({ color: i ? 0x60a5fa : 0xdbeafe, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false });
+        var arc = new THREE.Mesh(new THREE.TorusGeometry(0.27 * scale, 0.008 * scale, 6, 32, Math.PI * 0.6), mat);
+        arc.rotation.set(Math.PI / 2, 0, a); arc.position.y = (i ? -0.07 : 0.07) * scale; electric.add(arc); boltMats.push(mat);
+      });
       var glow=new THREE.PointLight(0x60a5fa,1.8,2.4); glow.position.set(0,0.1*scale,0); electric.add(glow);
       return {group:electric,mats:boltMats,light:glow,phase:Math.random()*6.28};
     }
@@ -1822,7 +1829,7 @@
 
 
     // Scia luminosa dinamica a nastro (preallocata, zero allocazioni per frame)
-    var TRAIL_N = 16;
+    var TRAIL_N = 24;
     var trailPts = [];
     for (var trI = 0; trI < TRAIL_N; trI++) trailPts.push({ x: 0, y: 1.45, z: 0 });
     var trailPosArr = new Float32Array(TRAIL_N * 2 * 3);
@@ -1900,8 +1907,10 @@
     }
     realLook = true;
 
-    var blockRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.56, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
+    var blockRing = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.56, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0 }));
     blockRing.position.set(0, 1.48, 0.92); capRoot.add(blockRing);
+    blockRing.add(new THREE.Mesh(new THREE.RingGeometry(0.72, 0.75, 6), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })));
+    blockRing.visible = true; blockRing.children[0].visible = false;
     var blockRingT = 0;
 
     var lockRing = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.32, 24), new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
@@ -1913,6 +1922,7 @@
       curSkinDef = sk; save.skin = sk.id; persist();
       Object.keys(outfitDetails).forEach(function(k) { outfitDetails[k].visible = (k === sk.id); });
       nextThrowHammer = false;
+      capBody.scale.x = sk.id === 'endgame' ? -1 : 1; // martello a destra, scudo a sinistra
       cMats.p.color.setHex(sk.p); cMats.s.color.setHex(sk.s); cMats.a.color.setHex(sk.a); cMats.l.color.setHex(sk.l);
       helmetBackMat.color.setHex(sk.p);
       helmet.visible = !sk.beard; backCowl.visible = !sk.beard; wingL.visible = !sk.beard; wingR.visible = !sk.beard;
@@ -2359,6 +2369,11 @@
       [-0.13, 0.13].forEach(function(x) { part(new THREE.CylinderGeometry(0.05 * sc, 0.05 * sc, 0.34 * sc, 8), eGlow, x, 1.30, -0.57); });
       part(new THREE.SphereGeometry(0.25 * sc, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.46), plateMat, 0, 1.92, 0, true);
 
+      [-1, 1].forEach(function(side) {
+        part(new THREE.BoxGeometry(0.11 * sc, 0.035 * sc, 0.03 * sc), eGlow, side * 0.085, 1.93, 0.245).rotation.z = side * 0.25;
+        part(new THREE.BoxGeometry(0.2 * sc, 0.035 * sc, 0.03 * sc), eGlow, side * 0.17, 1.52, 0.39).rotation.z = side * 0.45;
+      });
+
       if (type === 'hydra') {
         var baton = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.85, 0.08), eGlow); baton.position.set(0.56 * sc, 1.05 * sc, 0.42 * sc); baton.rotation.x = 0.85; g.add(baton);
       } else if (type === 'aegis') {
@@ -2390,7 +2405,7 @@
     var keys = {};
 
     var DODGE_COOLDOWN = 3.0;
-    var SHIELD_RETURN_SPEED = 22; // via di mezzo tra 32 (originale) e 12
+    var SHIELD_RETURN_SPEED = 16; // via di mezzo tra 32 (originale) e 12
     var player = {
       x: 0, y: 0, z: 5, rot: Math.PI,
       hp: 100, maxHp: 100, rallyHp: 100, stamina: 100, maxStamina: 100, ult: 0,
@@ -2471,52 +2486,58 @@
       w.position.set(x, 0.09, z); w.rotation.x = -Math.PI * 0.5; w.scale.setScalar(size); scene.add(w);
       slashes.push({ mesh: w, life: life, max: life, base: size });
     }
-    // Scarica di Mjolnir: fulmine ramificato dal cielo al punto d'impatto.
-    // Gli oggetti vengono inseriti nel normale ciclo di pulizia delle slashes.
-    function spawnThunderStrike(x, z, power) {
-      var height = 7.8, endY = 0.22, branches = power || 1;
-      for (var b = 0; b < 3; b++) {
-        var pts = [], px = x + (Math.random() - 0.5) * 1.25, pz = z + (Math.random() - 0.5) * 1.25;
-        pts.push(new THREE.Vector3(px, height, pz));
-        for (var k = 1; k < 8; k++) {
-          var t = k / 8; px = x + (Math.random() - 0.5) * (1.45 * (1 - t)); pz = z + (Math.random() - 0.5) * (1.45 * (1 - t));
-          pts.push(new THREE.Vector3(px, height + (endY - height) * t, pz));
+    function boltPath(a, b, amp) {
+      var pts = [a, b];
+      for (var lv = 0; lv < 5; lv++) {
+        var next = [pts[0]];
+        for (var i = 1; i < pts.length; i++) {
+          var m = pts[i - 1].clone().lerp(pts[i], 0.5);
+          m.x += (Math.random() - 0.5) * amp; m.y += (Math.random() - 0.5) * amp * 0.5; m.z += (Math.random() - 0.5) * amp;
+          next.push(m, pts[i]);
         }
-        pts.push(new THREE.Vector3(x, endY, z));
-        var geo = new THREE.BufferGeometry().setFromPoints(pts);
-        var mat = new THREE.LineBasicMaterial({ color: b === 1 ? 0xffffff : 0x60a5fa, transparent: true, opacity: b === 1 ? 1 : 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
-        var line = new THREE.Line(geo, mat); line.frustumCulled = false; scene.add(line);
-        slashes.push({ mesh: line, life: 0.22 + Math.random() * 0.08, max: 0.30 });
+        pts = next; amp *= 0.52;
       }
-      spawnSparks(x, 0.28, z, 0x93c5fd, 22);
-      addRing(x, z, 0x60a5fa, 3.8 * branches, 0.52);
-      shake = Math.max(shake, 0.38);
+      return pts;
     }
-
-    function spawnMjolnirArc(target) {
-      var sx = player.x + Math.sin(player.rot) * 0.62 - 0.22;
-      var sy = 1.72;
-      var sz = player.z + Math.cos(player.rot) * 0.62;
-      var ex = target.x, ey = 2.0 + (target.y || 0), ez = target.z;
-      var dx = ex - sx, dy = ey - sy, dz = ez - sz;
-      var len = Math.hypot(dx, dy, dz) || 1;
-      var sideX = -dz / Math.hypot(dx, dz) || 1, sideZ = dx / Math.hypot(dx, dz) || 0;
-      for (var branch = 0; branch < 3; branch++) {
-        var pts = [new THREE.Vector3(sx, sy, sz)];
-        var steps = 8;
-        for (var i = 1; i < steps; i++) {
-          var t = i / steps, jitter = (1 - Math.abs(0.5 - t) * 1.6) * (branch === 0 ? 0.34 : 0.18);
-          pts.push(new THREE.Vector3(sx + dx*t + sideX*(Math.random()-.5)*jitter, sy + dy*t + (Math.random()-.5)*jitter, sz + dz*t + sideZ*(Math.random()-.5)*jitter));
-        }
-        pts.push(new THREE.Vector3(ex, ey, ez));
-        var geo = new THREE.BufferGeometry().setFromPoints(pts);
-        var mat = new THREE.LineBasicMaterial({ color: branch === 0 ? 0xffffff : 0x60a5fa, transparent: true, opacity: branch === 0 ? 1 : .82, blending: THREE.AdditiveBlending, depthWrite: false });
-        var line = new THREE.Line(geo, mat); line.frustumCulled = false; scene.add(line);
-        slashes.push({ mesh: line, life: .20 + Math.random()*.08, max: .28 });
+    function addRibbon(pts, width, color, opacity, life, flat) {
+      var pos = [], idx = [], n = pts.length, dir = new THREE.Vector3(), side = new THREE.Vector3();
+      for (var i = 0; i < n; i++) {
+        var p = pts[i];
+        dir.subVectors(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)]);
+        side.subVectors(camera.position, p).cross(dir).normalize().multiplyScalar(width * 0.5 * (flat ? 1 : 1 - 0.55 * i / (n - 1)));
+        pos.push(p.x + side.x, p.y + side.y, p.z + side.z, p.x - side.x, p.y - side.y, p.z - side.z);
+        if (i < n - 1) { var v = i * 2; idx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); }
       }
-      spawnSparks(ex, ey, ez, 0x93c5fd, 26);
-      spawnThunderStrike(ex, ez, 1.0);
-      shake = Math.max(shake, .24);
+      var geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
+      var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: opacity, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false }));
+      mesh.frustumCulled = false; scene.add(mesh);
+      slashes.push({ mesh: mesh, life: life, max: life, noScale: true, op: opacity });
+    }
+    function drawBolt(a, b, width, life, amp, branches) {
+      var pts = boltPath(a, b, amp);
+      addRibbon(pts, width * 4.2, 0x2563eb, 0.45, life);
+      addRibbon(pts, width * 1.9, 0x60a5fa, 0.75, life);
+      addRibbon(pts, width * 0.75, 0xffffff, 1, life);
+      for (var i = 0; i < (branches || 0); i++) {
+        var from = pts[8 + i * 10];
+        var to = from.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2.2, -0.5 - Math.random(), (Math.random() - 0.5) * 2.2));
+        to.y = Math.max(0.15, to.y);
+        addRibbon(boltPath(from, to, 0.35), width * 0.8, 0x93c5fd, 0.8, life * 0.8);
+      }
+    }
+    function spawnThunderStrike(x, z, power) {
+      var end = new THREE.Vector3(x, 0.15, z);
+      drawBolt(new THREE.Vector3(x + (Math.random() - 0.5) * 1.6, 9, z + (Math.random() - 0.5) * 1.6), end, 0.11, 0.3, 1.5, 2);
+      spawnSparks(x, 0.3, z, 0x93c5fd, 7);
+      addRing(x, z, 0x60a5fa, 3.2 * (power || 1), 0.45);
+      shake = Math.max(shake, 0.3);
+    }
+    function spawnMjolnirArc(target) {
+      var from = new THREE.Vector3();
+      capRoot.updateMatrixWorld(true); handMjolnir.getWorldPosition(from);
+      drawBolt(from, new THREE.Vector3(target.x, 1.4 + (target.y || 0), target.z), 0.08, 0.26, 0.8, 0);
+      spawnThunderStrike(target.x, target.z, 1.0);
     }
 
     function spawnSparks(x, y, z, color, count) {
@@ -2611,6 +2632,11 @@
     function createEnemy(type, x, z, bossDef) {
       var id = nextId++;
       var built = buildEnemyVisual(type, bossDef);
+      sculptLimbs(built.group);
+      soften(built.group);
+      armorUp(built.group, bossDef);
+      inkOutline(built.group, bossDef ? 0.03 : 0.022);
+      rimGlow(built.group, bossDef ? 0xff5a3c : 0xffb070, 0.6);
       var g = built.group;
       g.position.set(x, 0, z); scene.add(g);
       var dm = curDiff().hp;
@@ -2636,7 +2662,7 @@
       var isRanged = (type === 'sniper' || type === 'drone');
       return {
         id: id, type: type, isRanged: isRanged, isBoss: !!bossDef, bossDef: bossDef || null,
-        mesh: g, anim: built.anim, cores: built.cores, shieldMesh: built.shieldMesh, hudEl: hudEl,
+        mesh: g, aura: g.userData.aura, anim: built.anim, cores: built.cores, shieldMesh: built.shieldMesh, hudEl: hudEl,
         x: x, y: 0, vy: 0, z: z, vx: 0, vz: 0, rot: 0,
         hp: maxHp, maxHp: maxHp, trailHp: maxHp, sh: maxSh, maxSh: maxSh,
         posture: 0, maxPosture: bossDef ? 135 : 72, phase: 1, staggerT: 0, guardBrokenT: 0, hitReactT: 0,
@@ -2850,7 +2876,26 @@
       if (player.rallyHp > player.hp) { var rec = Math.min(player.rallyHp - player.hp, isCrit ? 9 : 5); player.hp += rec; spawnDmg('+' + Math.round(rec), player.x, 2.5, player.z, 'heal'); }
     }
 
+    function reads(e, src) {
+      var kind = src === 'MELEE' || src === 'HAMMER' ? 'm' : src === 'SHIELD' ? 's' : '';
+      if (!kind) { e.rep = 0; return false; }
+      var now = performance.now(), same = e.repKind === kind && now - e.repT < (kind === 's' ? 4500 : 1800);
+      if (same && now - e.repT < 90) return false;
+      e.rep = same ? e.rep + 1 : 1; e.repKind = kind; e.repT = now;
+      if (e.staggerT > 0 || e.guardBrokenT > 0 || e.rep <= (kind === 's' ? 1 : e.isBoss ? 2 : 3)) return false;
+      e.blockAnimT = 0.35; e.atkCD = Math.min(e.atkCD, 0.15); sfx.clang(1);
+      impactFx(e.x, 1.4, e.z, 0xff4d4d, false); spawnPop('LETTO! VARIA', '#f87171', e.x, 3.0, e.z);
+      return true;
+    }
     function damageEnemy(e, dmg, post, src, kb, lift) {
+      if (e && e.alive && reads(e, src)) return;
+      if (e.alive) {
+        var mv0 = player.state === 'attack' && player.atkMove ? player.atkMove.id : '';
+        if (/upper/.test(mv0)) lift = Math.max(lift || 0, 7);
+        if (/slam|clash/.test(mv0)) kb = (kb || 4) * 1.4;
+        if (mv0) spawnSparks(e.x, 1.3, e.z, 0xfff1c1, 7);
+      }
+      if (e.alive && player.state === 'attack') impactFx(e.x, 1.35, e.z, curSkinDef.id === 'endgame' ? 0x60a5fa : 0xfacc15, dmg >= 40);
       if (!e || !e.alive) return;
       var fd = Math.round((e.staggerT > 0 ? dmg * 1.45 : dmg) * (curSkinDef.dmg || 1.0));
       if (src === 'MELEE' || src === 'HAMMER' || src === 'BREAK') {
@@ -2888,6 +2933,7 @@
     }
 
     function killEnemy(e, ringOut) {
+      impactFx(e.x, 1.2, e.z, 0xff7a45, true); spawnSparks(e.x, 1.2, e.z, 0xffb070, 12);
       if (!e.alive) return; e.alive = false;
       score += Math.round((e.isBoss ? 500 : (ringOut ? 220 : 120)) * curDiff().score);
       persist();
@@ -2913,12 +2959,12 @@
       if (player.state === 'dodge') { if (unblockable) { slowTimer = 0.24; sfx.parry(); spawnPop('SCHIVATA!', '#34d399', player.x, 2.5, player.z); } return; }
       if (player.parryWin > 0 && !unblockable) {
         parries++; player.stamina = Math.min(player.maxStamina, player.stamina + 35); player.counterWin = 1.6; player.ult = Math.min(100, player.ult + 16);
-        slowTimer = 0.26; shake = 0.38; blockRingT = 0.18; sfx.parry(); flashSpeed();
+        slowTimer = 0.26; shake = 0.38; blockRingT = 0.18; sfx.parry(); flashSpeed(); parryT = 0.42; impactFx(player.x + Math.sin(player.rot), 1.5, player.z + Math.cos(player.rot), 0xfacc15, true);
         waveChallengeEvent('parry', 1);
         spawnPop('PARRY!', '#22d3ee', player.x, 2.7, player.z); return;
       }
       if (player.guarding && !unblockable && shield.state === 'HAND') {
-        player.stamina -= 15; blockRingT = 0.16; sfx.clang(1); spawnPop('CLANG!', '#38bdf8', player.x, 2.4, player.z);
+        player.stamina -= 15; blockRingT = 0.16; impactFx(player.x + Math.sin(player.rot), 1.45, player.z + Math.cos(player.rot), 0x38bdf8, false); sfx.clang(1); spawnPop('CLANG!', '#38bdf8', player.x, 2.4, player.z);
         if (player.stamina <= 0) { player.stamina = 0; player.guarding = false; player.state = 'idle'; }
         return;
       }
@@ -2980,7 +3026,7 @@
       player.comboWindowTimer = 1.18;
       if (special !== 'EX') {
         player.exTarget = null;
-        var t = findSingleMeleeTarget(7.0) || findBestTarget(12.0); if (t) { player.locked = t; player.rot = Math.atan2(t.x - player.x, t.z - player.z); }
+        var t = findSingleMeleeTarget(7.0) || findBestTarget(7.0); if (t && Math.hypot(t.x - player.x, t.z - player.z) <= 7.5) { player.locked = t; player.rot = Math.atan2(t.x - player.x, t.z - player.z); }
       }
       showMoveRibbon(move.name, idx, list.length); updateStepBadge(); sfx.whoosh(); spawnSlash(move.id, player.x, player.y, player.z, player.rot);
     }
@@ -3039,7 +3085,7 @@
       shieldEmpowered = false; shieldCharging = false;
       shieldSpamHeat = Math.min(4.5, shieldSpamHeat + 1.0); shieldSpamDecayT = 5.0;
       shield.state = 'FLYING'; shield.x = player.x + dx * 1.1; shield.y = 1.45; shield.z = player.z + dz * 1.1;
-      shield.vx = dx * (isChg ? 35 : 28); shield.vz = dz * (isChg ? 35 : 28);
+      shield.vx = dx * (isChg ? 25 : 20); shield.vz = dz * (isChg ? 25 : 20);
       shield.maxBounces = maxCap; shield.bouncesLeft = maxCap; shield.bounceCount = 0;
       shield.flightT = 0; shield.curveSign = 1; shield.banked = false; shield.charged = isChg; shield.empowered = isEmp; shield.hitIds.clear(); shield.isHammer = !!isHammer; shield.lightningT = 0;
       flyShieldPivot.position.set(shield.x, shield.y, shield.z);
@@ -3073,12 +3119,12 @@
         var bx = blocked ? (nx * 0.45 + tdx * 0.55) : (rvx * 0.50 + tdx * 0.50);
         var bz = blocked ? (nz * 0.45 + tdz * 0.55) : (rvz * 0.50 + tdz * 0.50);
         var bl = Math.hypot(bx, bz) || 1;
-        var initSpd = Math.max(17, Math.min(SHIELD_RETURN_SPEED, inSpd * 0.85));
+        var initSpd = Math.max(13, Math.min(SHIELD_RETURN_SPEED, inSpd * 0.85));
         shield.vx = (bx / bl) * initSpd;
         shield.vz = (bz / bl) * initSpd;
         if (!blocked) sfx.clang(shield.bounceCount);
       } else {
-        var openSpd = Math.max(18, Math.min(SHIELD_RETURN_SPEED, inSpd));
+        var openSpd = Math.max(14, Math.min(SHIELD_RETURN_SPEED, inSpd));
         shield.vx = (shield.vx / inSpd) * openSpd;
         shield.vz = (shield.vz / inSpd) * openSpd;
       }
@@ -3237,10 +3283,343 @@
     document.getElementById('btn-skin-back').addEventListener('click', function() { mode = 'TITLE'; hideAllOverlays(); document.getElementById('menu-title').classList.remove('hidden'); });
 
     function resetPose() {
+      armL.userData.fore.rotation.set(-0.5, 0, 0); armR.userData.fore.rotation.set(-0.35, 0, 0);
       capBody.rotation.set(0, 0, 0); capBody.position.set(0, 0, 0);
       armL.rotation.set(0, 0, 0); armR.rotation.set(0, 0, 0); legL.rotation.set(0, 0, 0); legR.rotation.set(0, 0, 0);
       handShield.group.rotation.set(0, -Math.PI * 0.32, 0); handShield.group.position.set(-0.16, -0.24, 0.26);
     }
+
+    var REST = [-0.6,-0.2, -0.45,0.2, 0,0, 0,0, 0.25,2.0];
+    var POSES = {
+      jab:    [[-1.2,0.3, 0.6,0.25, 0.2,-0.2, -0.05,-0.5, 0.8,2.0], [-0.8,-0.3, -1.65,-0.1, -0.6,0.5, 0.25,0.6, 0.3,2.2], [-0.8,-0.3, -1.5,0, -0.5,0.4, 0.2,0.45, 0.3,2.2]],
+      sweep:  [[-1.2,0.9, -0.2,0.6, 0.2,-0.3, 0,0.9, 1,1.6], [-1.55,-0.5, 0.5,0.7, -0.6,0.45, 0.2,-0.7, 1,1.6], [-1.3,-1.3, 0.6,0.6, -0.5,0.4, 0.15,-1.0, 0.7,1.8]],
+      spin:   [[-1.0,-0.4, -0.6,0.5, 0.2,-0.2, 0.1,0, 0.6,2.0], [-0.9,-1.2, -0.7,1.3, 0.1,-1.75, -0.3,0, 0.7,2.6], [-0.9,-0.8, -0.6,0.8, 0.1,-1.0, -0.15,0, 0.5,2.3]],
+      upper:  [[0.2,-0.3, 0.7,0.3, -0.5,0.3, 0.4,-0.6, 0.3,2.4], [-0.9,-0.4, -2.8,0, 0.2,-1.3, -0.3,0.5, 0.4,3.0], [-0.8,-0.4, -3.05,0.15, 0.2,-0.9, -0.25,0.3, 0.4,2.8]],
+      hupper: [[-1.2,0.3, 0.9,0.4, -0.6,0.35, 0.45,-0.7, 1,2.8], [-1.0,-0.6, -2.85,0.05, 0.2,-1.3, -0.35,0.6, 0.8,3.1], [-0.8,-0.6, -3.2,0.25, 0.2,-0.9, -0.3,0.4, 0.6,2.4]],
+      hspin:  [[-1.1,0.5, -0.6,0.7, 0.2,-0.2, 0.25,0, 1,2.4], [-1.45,-0.9, -1.5,1.25, -0.5,0.5, 0.05,0, 1,3.14], [-1.2,-0.6, -1.3,0.9, -0.3,0.3, 0.05,0, 0.8,2.8]],
+      drop:   [[0.4,-0.9, 0.4,0.9, 0.3,0.3, 0.25,0, 0.3,2.2], [0.3,-1.3, 0.3,1.3, -1.6,-1.45, -0.7,0, 0.3,2.6], [-0.3,-0.7, -0.2,0.7, -0.8,-0.6, -0.3,0, 0.3,2.2]],
+      hsmash: [[-1.9,0.4, -3.0,0.2, -0.3,0.5, -0.35,-0.4, 1,3.5], [-1.35,0.3, -0.7,-0.1, -1.0,0.8, 0.65,0.45, 1,1.9], [-1.2,0.2, -0.35,0, -0.9,0.7, 0.55,0.3, 1,1.6]],
+      hslam:  [[-2.7,0.45, -3.1,-0.3, -0.9,0.5, -0.45,0, 1,3.6], [-1.25,0.35, -0.75,-0.15, -1.1,0.9, 0.7,0, 1,1.8], [-1.15,0.2, -0.5,0, -1.0,0.8, 0.6,0, 1,1.6]],
+      tornado:[[-1.0,0.5, -0.4,0.6, 0.2,-0.2, 0.2,0, 1,2.0], [-1.55,-1.1, -0.3,1.3, -0.3,0.3, 0.1,0, 1,2.4], [-1.3,-0.8, -0.3,0.9, -0.2,0.2, 0.1,0, 0.8,2.2]],
+      slam:   [[-2.9,0.3, -2.9,-0.3, -0.8,0.4, -0.4,0, 1,2.4], [-0.9,0.3, -0.9,-0.3, -1.0,0.9, 0.7,0, 1,2.0], [-0.7,0.1, -0.7,-0.1, -0.9,0.8, 0.55,0, 0.8,2.0]]
+    };
+    POSES.bjab = POSES.jab; POSES.bhook = POSES.sweep; POSES.bknee = POSES.upper; POSES.bspin = POSES.spin;
+    var ELB = {
+      jab: [[-1.4,-2.0],[-1.3,-0.05],[-1.2,-0.2]], sweep: [[-1.7,-0.9],[-0.2,-1.2],[-0.5,-1.0]],
+      upper: [[-1.0,-1.8],[-1.3,-0.5],[-1.2,-0.8]], hupper: [[-1.5,-1.6],[-1.1,-0.2],[-0.9,-0.7]],
+      hspin: [[-1.3,-1.4],[-0.15,-0.1],[-0.4,-0.3]], hsmash: [[-1.4,-1.7],[-1.5,-0.15],[-1.3,-0.3]],
+      hslam: [[-0.9,-1.5],[-1.4,-0.1],[-1.2,-0.3]], slam: [[-1.0,-1.0],[-0.3,-0.3],[-0.5,-0.5]],
+      clash: [[-1.5,-1.9],[-1.6,-0.7],[-1.3,-0.9]]
+    };
+    POSES.clash = [[-1.5,0.2, -2.2,0.9, -0.3,0.3, -0.2,-0.6, 1,2.6], [-1.15,0.75, -1.25,-0.75, -0.7,0.6, 0.3,0.3, 1,2.0], [-1.0,0.4, -0.9,-0.3, -0.6,0.5, 0.25,0.15, 1,2.0]];
+    var parryT = 0, arcT = 0;
+    function impactFx(x, y, z, color, big) {
+      [0.45, 0.8].forEach(function(r, i) {
+        var m = new THREE.Mesh(new THREE.RingGeometry(r * 0.86, r, i ? 6 : 40), new THREE.MeshBasicMaterial({ color: i ? color : 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
+        m.position.set(x, y, z); m.lookAt(camera.position); scene.add(m);
+        slashes.push({ mesh: m, life: 0.2 + i * 0.08, max: 0.2 + i * 0.08, base: big ? 1.4 : 0.8 });
+      });
+      var c = new THREE.Vector3(x, y, z), rt = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      for (var i = 0, n = big ? 10 : 6; i < n; i++) {
+        var a = i / n * Math.PI * 2 + 0.3, d = rt.clone().multiplyScalar(Math.cos(a)).addScaledVector(up, Math.sin(a)), len = (big ? 2 : 1.2) * (i % 2 ? 0.7 : 1);
+        addRibbon([c.clone().addScaledVector(d, 0.35), c.clone().addScaledVector(d, len)], big ? 0.14 : 0.09, i % 2 ? color : 0xffffff, 1, 0.18);
+      }
+      fovKick = Math.max(fovKick, big ? 3.5 : 1.5);
+    }
+    var shieldFace = 0, shieldFaceT = 0, wrist = 2.0, wristT = 2.0, swingPrev = null, swingId = '', struck = false;
+    function mixPose(a, b, t) { return a.map(function(v, i) { return v + (b[i] - v) * t; }); }
+    function applyMovePose(m, p, hp) {
+      var P = POSES[m.id]; if (!P) return;
+      var a = hp * 0.65, b = hp + (1 - hp) * 0.3, t, v;
+      if (p < a) { t = p / a; v = mixPose(REST, P[0], 1 - (1 - t) * (1 - t)); }
+      else if (p < hp) { t = (p - a) / (hp - a); v = mixPose(P[0], P[1], t * t * t); }
+      else if (p < b) { t = (p - hp) / (b - hp); v = mixPose(P[1], P[2], 1 - Math.pow(1 - t, 3)); }
+      else { t = (p - b) / (1 - b); v = mixPose(P[2], REST, t * t * (3 - 2 * t)); }
+      var E = ELB[m.id === 'tornado' ? 'sweep' : m.id];
+      if (E) {
+        var er = [-0.5, -0.35], ev;
+        if (p < a) ev = mixPose(er, E[0], p / a); else if (p < hp) ev = mixPose(E[0], E[1], Math.pow((p - a) / (hp - a), 3)); else if (p < b) ev = mixPose(E[1], E[2], (p - hp) / (b - hp)); else ev = mixPose(E[2], er, (p - b) / (1 - b));
+        armL.userData.fore.rotation.x = ev[0]; armR.userData.fore.rotation.x = ev[1];
+      }
+      armL.rotation.x = v[0]; armL.rotation.z = v[1]; armR.rotation.x = v[2]; armR.rotation.z = v[3];
+      legL.rotation.x = v[4]; legR.rotation.x = v[5]; capBody.rotation.x = v[6];
+      if (!/spin|tornado/.test(m.id)) capBody.rotation.y = -v[7] * capBody.scale.x;
+      shieldFaceT = v[8]; wristT = v[9];
+    }
+    function swingTrail(m, p, hp) {
+      var key = m.id + player.comboIndex;
+      if (p < 0.12 && swingId !== key) { swingId = key; struck = false; swingPrev = null; }
+      if (curSkinDef.id === 'endgame' && handMjolnir.visible && handShield.group.visible && /^(hslam|hsmash|hspin|clash)$/.test(m.id) && p < hp + 0.2 && performance.now() - arcT > 70) {
+        arcT = performance.now(); capRoot.updateMatrixWorld(true);
+        drawBolt(handMjolnir.getWorldPosition(new THREE.Vector3()), handShield.group.getWorldPosition(new THREE.Vector3()), 0.03, 0.09, 0.3, 0);
+      }
+      if (!struck && p >= hp && m.id === 'clash') {
+        struck = true; capRoot.updateMatrixWorld(true);
+        var c = handShield.group.getWorldPosition(new THREE.Vector3());
+        impactFx(c.x, c.y, c.z, 0x60a5fa, true); addRing(player.x, player.z, 0x60a5fa, 5, 0.6); addRing(player.x, player.z, 0xffffff, 3, 0.4);
+        sfx.boom(); shake = Math.max(shake, 0.45);
+        enemies.forEach(function(e) { if (e.alive && Math.hypot(e.x - player.x, e.z - player.z) < 4.8) damageEnemy(e, 18, 14, 'ONDA', 6, 0); });
+      }
+      if (p < hp * 0.6 || p > hp + 0.3) { swingPrev = null; return; }
+      var endgame = curSkinDef.id === 'endgame';
+      var hammer = endgame && handMjolnir.visible && /^(h|upper|drop|slam)/.test(m.id);
+      if (!hammer && !(handShield.group.visible && /clash|sweep|spin|tornado|slam/.test(m.id))) return;
+      capRoot.updateMatrixWorld(true);
+      var cur = (hammer ? handMjolnir : handShield.group).getWorldPosition(new THREE.Vector3());
+      if (swingPrev && swingPrev.distanceTo(cur) < 2.2) {
+        addRibbon([swingPrev, cur], hammer ? 0.34 : 0.42, hammer ? 0x3b82f6 : 0xbfdbfe, 0.5, 0.18, true);
+        addRibbon([swingPrev, cur], 0.08, 0xffffff, 0.9, 0.14, true);
+      }
+      swingPrev = cur;
+      if (!struck && p >= hp && (m.id === 'hslam' || m.id === 'hsmash')) {
+        struck = true;
+        spawnThunderStrike(player.x + Math.sin(player.rot) * 1.5, player.z + Math.cos(player.rot) * 1.5, m.id === 'hslam' ? 1.4 : 1);
+      }
+    }
+    function poseGear(k) {
+      shieldFace += (shieldFaceT - shieldFace) * k; wrist += (wristT - wrist) * k;
+      var eR = armR.userData.fore.rotation.x, a = armL.rotation.x + armL.userData.fore.rotation.x, f = shieldFace, g = handShield.group;
+      var sx = player.guarding || parryT > 0 ? 0.14 : -0.05;
+      g.position.set(-0.16 + (sx + 0.16) * f, (-0.29 + 0.22 * Math.sin(a)) * f, 0.26 + (0.22 * Math.cos(a) - 0.26) * f);
+      g.rotation.set(-a * f, -Math.PI * 0.32 * (1 - f), 0);
+      var w = wrist - eR * 0.5;
+      handMjolnir.position.set(0, -0.29 + 0.4 * Math.cos(w), 0.4 * Math.sin(w));
+      [legL, legR].forEach(function(l) { var x = l.rotation.x; l.userData.knee.rotation.x = Math.max(0, x) * 1.1 + Math.max(0, -x) * 0.4 + (player.guarding ? 0.35 : 0); });
+      handMjolnir.rotation.set(w, Math.PI / 2, 0);
+    }
+
+    var inkMats = {};
+    function sculptLimbs(g) {
+      g.traverse(function(o) {
+        var q = o.isMesh && o.geometry.type === 'CylinderGeometry' && o.geometry.parameters;
+        if (!q || q.openEnded || q.radialSegments < 8) return;
+        var h = q.height, t = q.radiusTop, b = q.radiusBottom, r = Math.max(t, b);
+        if (h < r * 2.2 || r < 0.07) return;
+        o.geometry = muscle([[-h / 2 - b * 0.3, 0.01], [-h / 2, b * 0.9], [-h * 0.2, b * 1.12], [h * 0.14, r * 1.28], [h * 0.34, t * 1.15], [h / 2, t * 0.95], [h / 2 + t * 0.3, 0.01]], o.material).geometry;
+      });
+    }
+    function soften(root) {
+      var done = new Map();
+      root.traverse(function(o) {
+        if (!o.isMesh || o.geometry.type !== 'BoxGeometry') return;
+        var old = o.geometry, geo = done.get(old);
+        if (!geo) {
+          var q = old.parameters, m = Math.min(q.width, q.height, q.depth);
+          if (m < 0.06) return;
+          var r = m * 0.38, half = [q.width / 2 - r, q.height / 2 - r, q.depth / 2 - r];
+          geo = new THREE.BoxGeometry(q.width, q.height, q.depth, 6, 6, 6);
+          var v = geo.attributes.position, nr = geo.attributes.normal, a = new THREE.Vector3(), c = new THREE.Vector3();
+          for (var i = 0; i < v.count; i++) {
+            a.fromBufferAttribute(v, i);
+            c.set(Math.max(-half[0], Math.min(half[0], a.x)), Math.max(-half[1], Math.min(half[1], a.y)), Math.max(-half[2], Math.min(half[2], a.z)));
+            a.sub(c).normalize(); nr.setXYZ(i, a.x, a.y, a.z); c.addScaledVector(a, r); v.setXYZ(i, c.x, c.y, c.z);
+          }
+          done.set(old, geo);
+        }
+        o.geometry = geo;
+      });
+    }
+    function swell(group, bias) {
+      group.children.forEach(function(o) {
+        if (!o.isMesh || !o.geometry || o.geometry.type !== 'LatheGeometry') return;
+        o.geometry.computeBoundingBox();
+        var bb = o.geometry.boundingBox, v = o.geometry.attributes.position;
+        for (var i = 0; i < v.count; i++) {
+          var t = (v.getY(i) - bb.min.y) / (bb.max.y - bb.min.y);
+          v.setZ(i, v.getZ(i) + bias * Math.sin(Math.PI * t));
+        }
+        o.geometry.computeVertexNormals();
+      });
+    }
+    function armorUp(g, boss) {
+      var sc = boss ? (boss.scale || 1.35) : 1;
+      var tint = boss ? boss.accent : 0x3f6212;
+      var metal = new THREE.MeshStandardMaterial({ color: 0x2b3347, metalness: 0.75, roughness: 0.34 });
+      var cloth = new THREE.MeshStandardMaterial({ color: tint, metalness: 0.2, roughness: 0.6, side: THREE.DoubleSide });
+      var glow = new THREE.MeshBasicMaterial({ color: boss ? boss.accent : 0x86efac });
+      var plate = muscle([[1.14, 0.29], [1.3, 0.34], [1.5, 0.45], [1.66, 0.42], [1.74, 0.24]], metal); plate.scale.set(sc, sc, sc * 0.78); g.add(plate);
+      add(g, new THREE.OctahedronGeometry(0.11 * sc), glow, 0, 1.5 * sc, 0.37 * sc);
+      [-1, 1].forEach(function(d) { add(g, new THREE.BoxGeometry(0.17 * sc, 0.34 * sc, 0.08 * sc), cloth, d * 0.2 * sc, 0.84 * sc, 0.25 * sc).rotation.z = d * 0.14; });
+      if (!boss) return;
+      [-1, 1].forEach(function(d) {
+        for (var j = 0; j < 3; j++) add(g, new THREE.ConeGeometry(0.075 * sc, (0.42 - j * 0.09) * sc, 6), cloth, d * (0.5 + j * 0.13) * sc, (1.92 - j * 0.1) * sc, -0.06).rotation.z = -d * (0.3 + j * 0.3);
+      });
+      var aura = add(g, new THREE.RingGeometry(0.95 * sc, 1.15 * sc, 8, 1), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }), 0, 0.05, 0);
+      aura.rotation.x = -Math.PI / 2; aura.castShadow = false; g.userData.aura = aura;
+    }
+    function inkOutline(root, t) {
+      var list = [];
+      root.traverse(function(o) {
+        if (!o.isMesh || !o.geometry.attributes.normal || o.userData.ink || !o.material || o.material.transparent || o.material.isMeshBasicMaterial) return;
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        if (o.geometry.boundingSphere.radius > 0.075) list.push(o);
+      });
+      var mat = inkMats[t];
+      if (!mat) {
+        mat = inkMats[t] = markShared(new THREE.MeshBasicMaterial({ color: 0x070a16, side: THREE.BackSide }));
+        mat.onBeforeCompile = function(sh) { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed += normal * ' + t.toFixed(4) + ';'); };
+        mat.customProgramCacheKey = function() { return 'ink' + t; };
+      }
+      list.forEach(function(o) { var e = new THREE.Mesh(o.geometry, mat); e.userData.ink = true; o.add(e); });
+    }
+    function add(parent, geo, mat, x, y, z, sx, sy, sz) {
+      var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (sx) m.scale.set(sx, sy, sz); m.castShadow = true; parent.add(m); return m;
+    }
+    (function detailHero() {
+      var ball = new THREE.SphereGeometry(1, 16, 12), box = new THREE.BoxGeometry(1, 1, 1), ring = new THREE.TorusGeometry(1, 0.12, 8, 24);
+      torso.scale.x *= 1.07;
+      [armL, armR].forEach(function(arm, i) {
+        var side = arm.position.x < 0 ? -1 : 1, fore = arm.userData.fore;
+      });
+      [legL, legR].forEach(function(leg) {
+        var low = leg.userData.knee;
+        add(low, ball, cMats.s, 0, -0.36, 0.25, 0.115, 0.07, 0.09);
+      });
+    })();
+    inkOutline(capRoot, 0.011);
+
+    // === Luce di bordo, trama della tuta, dettagli ===
+    function rimGlow(root, hex, power) {
+      var c = new THREE.Color(hex);
+      root.traverse(function(o) {
+        var m = o.material;
+        if (!o.isMesh || !m || !m.isMeshStandardMaterial || m.userData.rim) return;
+        m.userData.rim = true;
+        m.onBeforeCompile = function(sh) {
+          sh.uniforms.rimC = { value: c };
+          sh.fragmentShader = 'uniform vec3 rimC;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
+            '#include <dithering_fragment>\n gl_FragColor.rgb += rimC * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0) * ' + power.toFixed(2) + ';');
+        };
+        m.customProgramCacheKey = function() { return 'rim' + power; };
+        m.needsUpdate = true;
+      });
+    }
+    function canvasTex(w, h, draw) { var cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); return markShared(new THREE.CanvasTexture(cv)); }
+    var weave = canvasTex(128, 128, function(g) {
+      g.fillStyle = '#808080'; g.fillRect(0, 0, 128, 128);
+      for (var y = 0; y < 17; y++) for (var x = 0; x < 17; x++) { g.beginPath(); g.arc(x * 8 + (y % 2) * 4, y * 8, 4.6, 0, Math.PI); g.strokeStyle = '#d0d0d0'; g.lineWidth = 1.5; g.stroke(); }
+    });
+    weave.wrapS = weave.wrapT = THREE.RepeatWrapping; weave.repeat.set(3, 3);
+    cMats.p.bumpMap = weave; cMats.p.bumpScale = 0.012; cMats.p.needsUpdate = true;
+    cMats.a.emissive = new THREE.Color(0x31384a);
+    (function moreDetail() {
+      var box = new THREE.BoxGeometry(1, 1, 1), ball = new THREE.SphereGeometry(1, 14, 10);
+      var skin = new THREE.MeshStandardMaterial({ color: 0xe8b08a, roughness: 0.6 });
+      add(capBody, ball, skin, 0, 2.055, 0.238, 0.028, 0.042, 0.032);
+      add(capBody, ball, skin, 0, 1.962, 0.13, 0.1, 0.055, 0.09);
+    })();
+    rimGlow(capRoot, 0x8fd0ff, 0.4);
+
+    // === Arena e orizzonte ===
+    var decor = new THREE.Group(); scene.add(decor);
+    var neon = markShared(new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+    var soft = neon.clone(); soft.opacity = 0.16;
+    function flat(geo, mat, y) { var m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.position.y = y; decor.add(m); return m; }
+    flat(new THREE.RingGeometry(DECK_R - 0.75, DECK_R - 0.55, 96), neon, 0.03);
+    flat(new THREE.RingGeometry(DECK_R - 1.5, DECK_R - 0.75, 96), soft, 0.028);
+    var postGeo = new THREE.BoxGeometry(0.22, 1.5, 0.22), postMat = new THREE.MeshStandardMaterial({ color: 0x172033, metalness: 0.8, roughness: 0.35 });
+    for (var n = 0; n < 24; n++) {
+      var an = n / 24 * Math.PI * 2, px = Math.cos(an) * (DECK_R + 0.3), pz = Math.sin(an) * (DECK_R + 0.3);
+      add(decor, postGeo, postMat, px, 0.75, pz);
+      add(decor, new THREE.SphereGeometry(0.17, 10, 8), neon, px, 1.62, pz);
+    }
+    var cityTex = canvasTex(1024, 256, function(g) {
+      for (var x = 0; x < 1024; ) {
+        var w = 22 + Math.random() * 46, h = 50 + Math.random() * 180;
+        g.fillStyle = '#0c1230'; g.fillRect(x, 256 - h, w, h); g.fillRect(x + w / 2 - 1, 244 - h, 2, 12);
+        for (var y = 262 - h; y < 250; y += 9) for (var q = x + 4; q < x + w - 5; q += 8) if (Math.random() < 0.28) { g.fillStyle = Math.random() < 0.7 ? '#ffd98a' : '#8fe3ff'; g.fillRect(q, y, 3, 4); }
+        x += w + 2;
+      }
+    });
+    cityTex.wrapS = THREE.RepeatWrapping;
+    [[150, 34, -6, 3, 0.75], [105, 24, -10, 4, 1]].forEach(function(c) {
+      var t = cityTex.clone(); t.needsUpdate = true; t.repeat.x = c[3];
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(c[0], c[0], c[1], 64, 1, true), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: c[4], side: THREE.BackSide, fog: false, depthWrite: false }));
+      m.position.y = c[2] + c[1] / 2; m.renderOrder = -1; decor.add(m);
+    });
+    var moteGeo = new THREE.BufferGeometry(), motePos = [];
+    for (var mi = 0; mi < 260; mi++) motePos.push(Math.random() * 56 - 28, 0.3 + Math.random() * 9, Math.random() * 56 - 28);
+    moteGeo.setAttribute('position', new THREE.Float32BufferAttribute(motePos, 3));
+    var motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({ color: 0xffe2a8, size: 0.14, map: makeGlowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+    decor.add(motes);
+    function tintDecor() { var th = THEMES[save.theme] || THEMES.TRAMONTO; neon.color.setHex(save.theme === 'GIORNO' ? 0x2b8cff : th.rim); soft.color.copy(neon.color); }
+    var baseTheme = applyTheme; applyTheme = function(name) { baseTheme(name); tintDecor(); }; tintDecor();
+
+    // === Colpi più fisici ===
+    function combatFeel(dt) {
+      enemies.forEach(function(e) { if (e.aura) { e.aura.rotation.z += dt * 0.8; } });
+      motes.rotation.y += dt * 0.02; blob.position.set(player.x, 0.04, player.z);
+      var m = player.atkMove;
+      if (player.state !== 'attack' || !m || m.id === 'finisher' || player.atkT > m.hitAt) return;
+      var t = findNearestEnemy(player.x, player.z); if (!t) return;
+      var dx = t.x - player.x, dz = t.z - player.z, d = Math.hypot(dx, dz);
+      if (d > 6.5) return;
+      player.rot += normAngle(Math.atan2(dx, dz) - player.rot) * Math.min(1, dt * 18);
+      if (d > 1.9) { var stp = Math.min(d - 1.9, dt * 20); player.x += dx / d * stp; player.z += dz / d * stp; afterFx(dt); }
+    }
+    var dashT = 0;
+    function afterFx(dt) {
+      if ((dashT -= dt) > 0) return; dashT = 0.035;
+      var back = new THREE.Vector3(Math.sin(player.rot), 0, Math.cos(player.rot));
+      [0.7, 1.25, 1.7].forEach(function(y, i) {
+        var a = new THREE.Vector3(player.x + (i - 1) * 0.2, y, player.z);
+        addRibbon([a, a.clone().addScaledVector(back, -1.3)], 0.07, 0x8fd0ff, 0.6, 0.16);
+      });
+    }
+
+    var gripG = new THREE.Group(); gripG.position.y = -0.4; handMjolnir.add(gripG);
+    (function() {
+      var fg = new THREE.TorusGeometry(0.068, 0.027, 8, 16, Math.PI * 1.7);
+      [-0.066, -0.018, 0.03, 0.078].forEach(function(y) { var f = add(gripG, fg, cMats.s, 0, y, 0); f.rotation.x = Math.PI / 2; });
+      var th = add(gripG, new THREE.SphereGeometry(1, 10, 8), cMats.s, 0.045, 0.085, 0.045, 0.033, 0.06, 0.033); th.rotation.z = 0.8;
+      var lace = add(gripG, new THREE.TorusGeometry(0.085, 0.012, 6, 24), new THREE.MeshStandardMaterial({ color: 0x4b2e20, roughness: 0.9 }), 0, -0.19, 0);
+      lace.scale.y = 1.5;
+      inkOutline(gripG, 0.009);
+    })();
+
+    // Ombra di contatto e statura da eroe
+    capRoot.scale.setScalar(1.12);
+    (function sculpt() {
+      // Stesso ordine dei punti originali, così la texture resta allineata
+      var prof = new THREE.SplineCurve(torsoPts).getPoints(56), geo = new THREE.LatheGeometry(prof, 72), v = geo.attributes.position;
+      function bump(a, y, a0, y0, wa, wy) { var da = Math.atan2(Math.sin(a - a0), Math.cos(a - a0)) / wa, dy = (y - y0) / wy; return Math.exp(-da * da - dy * dy); }
+      for (var i = 0; i < v.count; i++) {
+        var x = v.getX(i), y = v.getY(i), z = v.getZ(i), r = Math.hypot(x, z), a = Math.atan2(x, z), d = 0;
+        d += 0.055 * (bump(a, y, 0.48, 1.6, 0.42, 0.095) + bump(a, y, -0.48, 1.6, 0.42, 0.095));
+        for (var k = 0; k < 3; k++) d += 0.02 * (bump(a, y, 0.22, 1.39 - k * 0.11, 0.17, 0.042) + bump(a, y, -0.22, 1.39 - k * 0.11, 0.17, 0.042));
+        d -= 0.022 * bump(a, y, 0, 1.33, 0.07, 0.24) + 0.038 * bump(a, y, Math.PI, 1.45, 0.11, 0.35);
+        d += 0.045 * (bump(a, y, 2.55, 1.6, 0.42, 0.13) + bump(a, y, -2.55, 1.6, 0.42, 0.13));
+        d += 0.03 * (bump(a, y, 1.45, 1.46, 0.35, 0.16) + bump(a, y, -1.45, 1.46, 0.35, 0.16));
+        var f = r > 0.02 ? (r + d) / r : 1; v.setX(i, x * f); v.setZ(i, z * f);
+      }
+      geo.computeVertexNormals(); torso.geometry = geo;
+      torso.children.slice().forEach(function(c) { if (c.userData.ink) torso.remove(c); });
+      capBody.children.slice().forEach(function(c) {
+        if (c.isMesh && c.geometry && Math.abs(Math.abs(c.position.x) - 0.17) < 0.001 && c.position.y > 1.3 && c.position.y < 1.8) c.visible = false;
+      });
+      [armL, armR].forEach(function(a) { swell(a, 0.022); });
+      [legL, legR].forEach(function(l) { swell(l, 0.02); swell(l.userData.knee, -0.035); });
+      soften(capRoot);
+      var neck = muscle([[1.78, 0.19], [1.86, 0.12], [1.97, 0.11]], cMats.p); capBody.add(neck);
+      var hips = add(capBody, new THREE.SphereGeometry(1, 24, 16), cMats.p, 0, 0.95, -0.01, 0.285, 0.15, 0.2);
+      inkOutline(torso, 0.012); rimGlow(hips, 0x8fd0ff, 0.4);
+    })();
+
+    // Luce con più contrasto: volumi leggibili invece di un velo chiaro
+    scene.children.forEach(function(l) { if (l.isHemisphereLight || l.isAmbientLight) l.intensity *= 0.68; if (l === sunLight) l.intensity *= 1.18; });
+    torsoMat.bumpMap = canvasTex(512, 256, function(g) {
+      g.fillStyle = '#888'; g.fillRect(0, 0, 512, 256); g.strokeStyle = '#222'; g.lineWidth = 6; g.lineCap = 'round';
+      function ln(a, b, c, d, e, f) { [-512, 0, 512].forEach(function(o) { g.beginPath(); g.moveTo(a + o, b); g.quadraticCurveTo(c + o, d, e + o, f); g.stroke(); }); }
+      [-1, 1].forEach(function(k) { ln(0, 100, k * 55, 122, k * 90, 78); ln(k * 4, 140, k * 25, 134, k * 44, 142); ln(k * 4, 164, k * 25, 158, k * 42, 166); ln(k * 60, 130, k * 52, 165, k * 34, 205); ln(256 + k * 20, 70, 256 + k * 75, 95, 256 + k * 40, 140); });
+      ln(0, 70, 0, 140, 0, 200); ln(256, 50, 256, 130, 256, 200);
+    });
+    torsoMat.bumpScale = 0.045; torsoMat.needsUpdate = true;
+    var trap = muscle([[1.75, 0.3], [1.82, 0.19], [1.93, 0.095]], cMats.p); trap.scale.z = 0.66; capBody.add(trap);
+    [head, helmet, backCowl].forEach(function(o) { o.scale.setScalar(0.93); });
+    var blob = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, function(g) {
+      var gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    }), transparent: true, depthWrite: false }));
+    blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; scene.add(blob);
 
     var lastT = performance.now();
     function findNearestEnemy(x, z) {
@@ -3430,9 +3809,9 @@
         }
         document.getElementById('combo-win-fill').style.width = Math.min(100, (player.comboWindowTimer / 1.18) * 100) + '%';
 
-        var parts = [capBody, armL, armR, legL, legR];
+        var parts = [capBody, armL, armR, legL, legR, armL.userData.fore, armR.userData.fore];
         var prev = parts.map(function(o) { return [o.rotation.x, o.rotation.z]; }), prevY = capBody.position.y;
-        resetPose();
+        resetPose(); shieldFaceT = 0.25; wristT = 2.0;
         if (player.state === 'attack' && player.atkMove) {
           var m = player.atkMove; player.atkT += dt; var p = Math.min(1, player.atkT / m.dur), snap = Math.sin(p * Math.PI);
           if (m.id !== 'finisher' && p < 0.45) { player.x += Math.sin(player.rot) * (m.step / 0.45) * dt * 2.0; player.z += Math.cos(player.rot) * (m.step / 0.45) * dt * 2.0; }
@@ -3478,7 +3857,7 @@
             }
             player.rot = Math.atan2(fdx, fdz);
           } else if (p < hp) {
-            var lt = findSingleMeleeTarget(Math.max(8.0, m.range + 4.5));
+            var lt = findSingleMeleeTarget(7.0);
             if (lt) { var lx = lt.x - player.x, lz = lt.z - player.z, ld = Math.hypot(lx, lz);
               if (ld > 1.55) { var go = Math.min(ld - 1.55, 24 * dt); player.x += lx / ld * go; player.z += lz / ld * go; player.rot = Math.atan2(lx, lz); player.locked = lt; } }
           }
@@ -3539,6 +3918,7 @@
               }
             }
           }
+          applyMovePose(m, p, hp);
           if (player.atkT >= m.dur) { if (m.id === 'slam' || m.id === 'drop' || m.id === 'hslam' || m.id === 'hsmash') { spawnSparks(player.x, 0.2, player.z, 0xfff1c1, 22); if (m.id === 'hslam' || m.id === 'hsmash') { addRing(player.x, player.z, 0x60a5fa, m.id === 'hslam' ? 5.2 : 3.8, 0.62); shake = 0.58; } else shake = 0.35; } player.y = 0; player.atkMove = null; player.exTarget = null; player.state = 'idle'; updateStepBadge(); if (player.comboBuffered) startComboMove(null); }
         } else if (player.state === 'dodge') {
           player.dodgeT -= dt; var dSpd = 15 * (curSkinDef.spd || 1.0);
@@ -3557,26 +3937,43 @@
             var br = Math.sin(now * 0.0028); capBody.position.y = br * 0.015; armL.rotation.z = -0.1 - br * 0.03; armR.rotation.z = 0.1 + br * 0.03;
           }
           if (player.guarding && shield.state === 'HAND') {
-            capBody.rotation.x = 0.1; capBody.rotation.y = -0.22; capBody.position.y = -0.07;
-            legL.rotation.x = -0.45; legR.rotation.x = 0.4; legL.rotation.z = -0.08; legR.rotation.z = 0.1;
-            armR.rotation.x = -1.35; armR.rotation.z = 0.1; armL.rotation.x = -0.75; armL.rotation.z = -0.35;
-            // controrotazione: lo scudo resta dritto anche col braccio alzato
-            handShield.group.rotation.set(1.35, -0.1, 0); handShield.group.position.set(-0.3, -0.68, -0.05);
+            var hit = Math.min(1, Math.max(0, blockRingT / 0.18));
+            capBody.rotation.x = 0.2 - 0.34 * hit; capBody.rotation.y = 0.3 * capBody.scale.x; capBody.position.y = -0.13;
+            legL.rotation.x = -0.6; legR.rotation.x = 0.55; legL.rotation.z = -0.14; legR.rotation.z = 0.14;
+            armL.rotation.x = -0.85 + 0.3 * hit; armL.rotation.z = 0.55; armL.userData.fore.rotation.x = -0.95 - 0.4 * hit;
+            armR.rotation.x = 0.35; armR.rotation.z = 0.6; armR.userData.fore.rotation.x = -1.35;
+            shieldFaceT = 1; wristT = 2.7;
           }
         }
 
+        if (parryT > 0) {
+          parryT -= dt;
+          if (player.state !== 'attack' && player.state !== 'dodge') {
+            var q = Math.sin(Math.min(1, (0.42 - parryT) / 0.3) * Math.PI);
+            capBody.rotation.y = -0.55 * q * capBody.scale.x; capBody.rotation.x = 0.12 + 0.2 * q;
+            armL.rotation.x = -0.85 - 0.7 * q; armL.rotation.z = 0.55 - 0.3 * q; armL.userData.fore.rotation.x = -0.95 + 0.8 * q;
+            armR.rotation.x = 0.35 - 2.6 * q; armR.userData.fore.rotation.x = -1.35 + 0.6 * q;
+            legL.rotation.x = -0.6 - 0.35 * q; legR.rotation.x = 0.55 + 0.25 * q; shieldFaceT = 1;
+          }
+        }
         var bk = 1 - Math.exp(-rawDt * (player.state === 'attack' ? 34 : 16));
         parts.forEach(function(o, i) { o.rotation.x = prev[i][0] + (o.rotation.x - prev[i][0]) * bk; o.rotation.z = prev[i][1] + (o.rotation.z - prev[i][1]) * bk; });
         capBody.position.y = prevY + (capBody.position.y - prevY) * bk;
         if (player.catchT > 0 && shield.state === 'HAND') {
           var cPulse = Math.sin((player.catchT / 0.24) * Math.PI);
-          armR.rotation.x += 0.34 * cPulse;
-          armR.rotation.z += 0.26 * cPulse;
+          armL.rotation.x += 0.34 * cPulse;
+          armL.rotation.z -= 0.26 * cPulse;
           capBody.rotation.y += 0.16 * cPulse;
           handShield.group.scale.setScalar(1 + 0.14 * cPulse);
         } else {
           handShield.group.scale.setScalar(1);
         }
+
+        blockRing.children[0].visible = blockRingT > 0; blockRing.children[0].rotation.z += dt * 6;
+        combatFeel(dt);
+        poseGear(1 - Math.exp(-rawDt * 24));
+        if (player.state === 'attack' && player.atkMove) { var am = player.atkMove; swingTrail(am, Math.min(1, player.atkT / am.dur), Math.min(0.8, Math.max(0.2, am.hitAt / am.dur))); }
+        if (player.guarding && blockRingT > 0.165) spawnSparks(player.x + Math.sin(player.rot) * 0.9, 1.45, player.z + Math.cos(player.rot) * 0.9, 0xfacc15, 7);
 
         var cd = Math.hypot(player.x, player.z); if (cd > DECK_R - 0.9) { player.x = (player.x / cd) * (DECK_R - 0.9); player.z = (player.z / cd) * (DECK_R - 0.9); }
         pillars.forEach(function(pl) { if (pl.broken) return; var dx = player.x - pl.x, dz = player.z - pl.z, d = Math.hypot(dx, dz); if (d < pl.r + 0.65) { player.x = pl.x + (dx / (d || 1)) * (pl.r + 0.65); player.z = pl.z + (dz / (d || 1)) * (pl.r + 0.65); } });
@@ -3605,18 +4002,18 @@
         // Fulmini vivi su Mjolnir: pulsazione luminosa e scariche che guizzano attorno alla testa.
         var lightningClock = now * 0.001;
         [heldHammerFx, flyingHammerFx].forEach(function(fx, fi) {
-          if (!fx) return; var pulse = 0.58 + 0.42 * Math.sin(lightningClock * (fi ? 19 : 12) + fx.phase);
-          fx.group.rotation.y = Math.sin(lightningClock * 3.2 + fx.phase) * 0.24;
-          fx.mats.forEach(function(mat, mi) { mat.opacity = 0.28 + pulse * (0.52 + 0.18 * Math.sin(lightningClock * 21 + mi * 2.1)); });
-          fx.light.intensity = 0.65 + pulse * 2.2;
+          if (!fx) return; var pulse = 0.5 + 0.5 * Math.sin(lightningClock * 5 + fx.phase);
+          fx.group.rotation.y = lightningClock * (fi ? 9 : 3.5) + fx.phase;
+          fx.mats.forEach(function(mat) { mat.opacity = 0.45 + pulse * 0.35; });
+          fx.light.intensity = 0.9 + pulse * 0.7;
         });
 
         // Horizontal Boomerang Shield
         if (shield.state === 'FLYING' || shield.state === 'RETURNING') {
           var sPrevX = shield.x, sPrevZ = shield.z;
           shield.flightT += dt; shield.x += shield.vx * dt; shield.z += shield.vz * dt;
-          if (shield.isHammer) { shield.lightningT -= dt; if (shield.lightningT <= 0) { shield.lightningT = 0.055; spawnSparks(shield.x, shield.y + (Math.random() - 0.5) * 0.42, shield.z, 0x60a5fa, 8); if (Math.random() < 0.24) spawnSparks(shield.x, 0.22, shield.z, 0xe0f2fe, 5); } }
-          if (shield.state === 'FLYING' && shield.flightT >= 2.4) returnShield();
+          if (shield.isHammer) { shield.lightningT -= dt; if (shield.lightningT <= 0) { shield.lightningT = 0.09; var hv = Math.hypot(shield.vx, shield.vz) || 1; drawBolt(new THREE.Vector3(shield.x, shield.y, shield.z), new THREE.Vector3(shield.x - shield.vx / hv * 2, shield.y, shield.z - shield.vz / hv * 2), 0.04, 0.13, 0.45, 0); } }
+          if (shield.state === 'FLYING' && shield.flightT >= 3.3) returnShield();
           if (shield.state === 'FLYING') {
             var hitPillar = null, bestPT = 2;
             for (var pli = 0; pli < pillars.length; pli++) {
@@ -3719,7 +4116,7 @@
                     shield.x = hitE.x + txp * side * surfR; shield.z = hitE.z + tzp * side * surfR;
                   }
                   var nd = Math.hypot(nxt.x - shield.x, nxt.z - shield.z) || 1;
-                  shield.vx = ((nxt.x - shield.x) / nd) * 29; shield.vz = ((nxt.z - shield.z) / nd) * 29;
+                  shield.vx = ((nxt.x - shield.x) / nd) * 21; shield.vz = ((nxt.z - shield.z) / nd) * 21;
                 } else {
                   returnShield(hnx, hnz, false);
                 }
@@ -3757,7 +4154,7 @@
                 }
               }
               var curSpd = Math.hypot(shield.vx, shield.vz);
-              var newSpd = Math.max(16, curSpd + (SHIELD_RETURN_SPEED - curSpd) * (1 - Math.exp(-10 * dt)));
+              var newSpd = Math.max(12, curSpd + (SHIELD_RETURN_SPEED - curSpd) * (1 - Math.exp(-10 * dt)));
               var tgtAng = Math.atan2(sdz, sdx);
               var curAng = curSpd > 0.01 ? Math.atan2(shield.vz, shield.vx) : tgtAng;
               var angDiff = tgtAng - curAng;
@@ -4147,7 +4544,7 @@ e.anim.spinParts.forEach(function(sp) { sp.m.rotation[sp.axis] += dt * sp.spd; }
           if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(ptI, 1); }
         }
         for (var slI = slashes.length - 1; slI >= 0; slI--) {
-          var sl = slashes[slI]; sl.life -= dt; sl.mesh.scale.setScalar((sl.base || 1) * (1 + (1 - sl.life / sl.max) * (sl.spin ? 0.45 : 1.4))); if (sl.spin) sl.mesh.rotation.z += sl.spin * dt; sl.mesh.material.opacity = Math.max(0, sl.life / sl.max);
+          var sl = slashes[slI]; sl.life -= dt; if (!sl.noScale) sl.mesh.scale.setScalar((sl.base || 1) * (1 + (1 - sl.life / sl.max) * (sl.spin ? 0.45 : 1.4))); if (sl.spin) sl.mesh.rotation.z += sl.spin * dt; sl.mesh.material.opacity = Math.max(0, sl.life / sl.max) * (sl.op || 1);
           if (sl.life <= 0) { scene.remove(sl.mesh); disposeObj(sl.mesh); slashes.splice(slI, 1); }
         }
         for (var dcI = decals.length - 1; dcI >= 0; dcI--) {
