@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Captain America: The Last Avenger — 3D Edition</title>
+<title>Captain America: The Last Avenger</title>
 <style>
   :root {
     --ink: #13162b;
@@ -267,6 +267,9 @@
   #btn-surge { grid-column: 3; grid-row: 1; width: var(--btn-sm); height: var(--btn-sm); background: #1e293b; color: #facc15; opacity: 0.55; pointer-events: none; }
   #btn-surge.ready { opacity: 1; pointer-events: auto; background: #facc15; color: #13162b; }
   #btn-surge svg.ring { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; }
+  #btn-thunder { grid-column: 2; grid-row: 1; width: var(--btn-sm); height: var(--btn-sm); background: linear-gradient(145deg, #60a5fa, #1d4ed8); color: #eff6ff; border-color: #bfdbfe; box-shadow: 0 0 14px rgba(96,165,250,.7), 0 5px 0 #13162b; }
+  #btn-thunder:disabled { opacity: .42; filter: grayscale(.8); box-shadow: 0 3px 0 #13162b; }
+  #btn-thunder svg { width: 42%; height: 42%; }
   #btn-shield { grid-column: 2; grid-row: 2; width: var(--btn-md); height: var(--btn-md); background: linear-gradient(145deg, #2563eb, #0d46a8); }
   #btn-shield.empowered { border-color: #facc15; box-shadow: 0 0 16px #22d3ee, 0 5px 0 #13162b; }
   #btn-shield.charging { border-color: #facc15; box-shadow: 0 0 18px #facc15, 0 5px 0 #13162b; }
@@ -425,6 +428,10 @@
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
       <span>ONDA</span>
     </button>
+    <button class="act-btn" id="btn-thunder" type="button" aria-label="Fulmine di Mjolnir">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 1L4 13h6l-1 10 11-14h-7z"/></svg>
+      <span id="thunder-label">FULMINE</span>
+    </button>
     <button class="act-btn" id="btn-shield" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>
       <span>SCUDO</span>
@@ -451,7 +458,7 @@
 <div class="overlay" id="menu-title">
   <div class="title-card">
     <h1 class="game-logo">CAPTAIN <span>AMERICA</span></h1>
-    <div class="game-sub">GRAPHIC NOVEL EDITION</div>
+    <div class="game-sub">THE LAST AVENGER • CINEMATIC 3D</div>
     <div class="theme-pills" id="title-theme-pills">
       <button class="pill" data-theme="TRAMONTO" type="button">TRAMONTO</button>
       <button class="pill" data-theme="GIORNO" type="button">GIORNO</button>
@@ -470,6 +477,7 @@
     <div class="menu-btns">
       <button class="big-btn btn-play span-2" id="btn-play" type="button">GIOCA — ONDATE</button>
       <button class="big-btn btn-boss" id="btn-boss-menu" type="button">SFIDA BOSS</button>
+      <button class="big-btn btn-skin" id="btn-skill-menu" type="button">ABILITÀ</button>
       <button class="big-btn btn-skin" id="btn-skin-menu" type="button">COSTUMI</button>
     </div>
   </div>
@@ -501,6 +509,15 @@
     <h3>COSTUMI (<span id="bank-pts">0</span> PT)</h3>
     <div class="skin-grid" id="skin-grid"></div>
     <button class="big-btn btn-dark" style="width:100%" id="btn-skin-back" type="button">FATTO</button>
+  </div>
+</div>
+
+<!-- Skill Tree -->
+<div class="overlay backdrop hidden" id="menu-skills">
+  <div class="modal-box"><h3>ALBERO ABILITÀ</h3>
+    <p style="text-align:center;color:#facc15;font-weight:900">XP <span id="skill-xp">0</span> • PUNTI ABILITÀ <span id="skill-points">0</span></p>
+    <div class="boss-grid" id="skill-grid"></div>
+    <button class="big-btn btn-dark" style="width:100%;margin-top:10px" id="btn-skill-back" type="button">INDIETRO</button>
   </div>
 </div>
 
@@ -628,7 +645,7 @@
     };
 
     var STORE_KEY = 'cap_gn_def_v8';
-    var save = { bank: 0, unlocked: ['classic'], skin: 'classic', theme: 'TRAMONTO', diff: 'NORMALE', joyMode: 'FISSO', joySize: 'GRANDE', pops: 'ON', audio: 'ON' };
+    var save = { bank: 0, xp: 0, skillPoints: 0, skills: { power: 0, guard: 0, vitality: 0 }, storyProgress: 0, unlocked: ['classic'], skin: 'classic', theme: 'TRAMONTO', diff: 'NORMALE', joyMode: 'FISSO', joySize: 'GRANDE', pops: 'ON', audio: 'ON' };
     try {
       var raw = window.localStorage.getItem(STORE_KEY);
       if (raw) {
@@ -637,13 +654,14 @@
       }
     } catch (e) {}
     if (!DIFFS[save.diff]) save.diff = 'NORMALE';
+    save.skills = save.skills || { power: 0, guard: 0, vitality: 0 }; save.xp = Math.max(0, save.xp || 0); save.skillPoints = Math.max(0, save.skillPoints || 0); save.storyProgress = Math.max(0, save.storyProgress || 0);
     function persist() { try { window.localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) {} }
     function curDiff() { return DIFFS[save.diff] || DIFFS.NORMALE; }
 
     var SKINS = [
       { id: 'classic', name: 'Classico / Eroico', cost: 0, desc: 'Blu cobalto, cremisi e stella 3D', p: 0x0d46a8, s: 0xd9162e, a: 0xf7f8fc, l: 0x6b3b1e, beard: false, sh: [0xd9162e, 0xf7f8fc, 0x0d46a8], spd: 1.0, dmg: 1.0 },
       { id: 'stealth', name: 'Stealth S.H.I.E.L.D.', cost: 1500, desc: 'Armatura stealth S.H.I.E.L.D. con piastre balistiche • +8% schivata', p: 0x1e3a5f, s: 0x475569, a: 0xdbeafe, l: 0x1f2937, beard: false, sh: [0x334155, 0xcbd5e1, 0x13162b], spd: 1.08, dmg: 1.0 },
-      { id: 'endgame', name: 'Endgame Tattico', cost: 3000, desc: 'Armatura Endgame corazzata e vissuta • Mjolnir alternato allo scudo • +8% danno scudo', p: 0x172554, s: 0x991b1b, a: 0xf1f5f9, l: 0x451a03, beard: false, sh: [0xb91c1c, 0xf1f5f9, 0x172554], spd: 1.0, dmg: 1.08 },
+      { id: 'endgame', name: 'Endgame Tattico', cost: 3000, desc: 'Armatura Endgame corazzata e vissuta • Mjolnir nella mano destra e scudo nella sinistra • fulmini e +8% danno scudo', p: 0x172554, s: 0x991b1b, a: 0xf1f5f9, l: 0x451a03, beard: false, sh: [0xb91c1c, 0xf1f5f9, 0x172554], spd: 1.0, dmg: 1.08 },
       { id: 'nomad', name: 'Nomad (Barba)', cost: 4500, desc: 'Barba, mantello in pelle e fibbie da campo • +10% corpo a corpo', p: 0x1f2937, s: 0x7f1d1d, a: 0x94a3b8, l: 0x3b2314, beard: true, sh: [0x1f2937, 0x94a3b8, 0x13162b], spd: 1.04, dmg: 1.10 },
       { id: 'usagent', name: 'U.S. Agent', cost: 6000, desc: 'Corazza U.S. Agent nera con spallacci e piastre • +12% danno', p: 0x18181b, s: 0xd9162e, a: 0xf8fafc, l: 0x27272a, beard: false, sh: [0xd9162e, 0xf8fafc, 0x18181b], spd: 1.0, dmg: 1.12 },
       { id: 'gold', name: 'Vibranio Oro', cost: 9000, desc: 'Armatura placcata in vibranio dorato con inserti metallici', p: 0x1e293b, s: 0xeab308, a: 0xfef08a, l: 0x78350f, beard: false, sh: [0xeab308, 0xf8fafc, 0x1e293b], spd: 1.06, dmg: 1.15 }
@@ -657,6 +675,13 @@
       { id: 4, kind: 'scarlet',  name: 'SCARLET WITCH',  sub: 'Magia del Caos • Tiara Cremisi',    color: 0x7f1d1d, accent: 0xef4444, trim: 0xf87171, scale: 1.66, hp: 680, blk: 0.32 },
       { id: 5, kind: 'doom',     name: 'DOTTOR DESTINO', sub: 'Armatura Latveria • Energia Arcana', color: 0x94a3b8, accent: 0x22c55e, trim: 0x15803d, scale: 1.86, hp: 740, blk: 0.55 },
       { id: 6, kind: 'ultron',   name: 'ULTRON',         sub: 'Corpo in Vibranio • Sciame Droni',  color: 0xcbd5e1, accent: 0xef4444, trim: 0x1e293b, scale: 2.02, hp: 920, blk: 0.45 }
+    ];
+    var STORY_MISSIONS = [
+      { title: 'IL RISVEGLIO DI HYDRA', sub: "Ferma l'avanzata e raggiungi il comandante.", boss: 0 },
+      { title: 'IL TRADITORE DI ASGARD', sub: 'Sopravvivi alle illusioni e spezza il rituale.', boss: 2 },
+      { title: 'IL REGNO DEL CAOS', sub: 'Resisti alla magia e contrattacca.', boss: 4 },
+      { title: 'LATVERIA IN FIAMME', sub: 'Abbatti le difese del Dottor Destino.', boss: 5 },
+      { title: "L'ULTIMA MINACCIA", sub: 'Affronta la minaccia finale.', boss: 6 }
     ];
     var ENEMY_BLOCK_BASE = { hydra: 0.10, sniper: 0.12, drone: 0.18, support: 0.38, aegis: 0.58 };
 
@@ -1051,10 +1076,11 @@
 
     var pillars = [{ x: -7.8, z: -6.5, r: 1.25 }, { x: 7.8, z: -6.5, r: 1.25 }, { x: -7.8, z: 6.5, r: 1.25 }, { x: 7.8, z: 6.5, r: 1.25 }];
     pillars.forEach(function(p) {
+      p.hp = 3; p.broken = false; p.group = new THREE.Group(); p.group.position.set(p.x, 0, p.z);
       var body = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.9, p.r, 3.6, 8), makeComicMat(0x4f607a));
-      body.position.set(p.x, 1.8, p.z); body.castShadow = true; createSmoothOutline(body, 0.028); arena.add(body);
+      body.position.y = 1.8; body.castShadow = true; createSmoothOutline(body, 0.028); p.group.add(body);
       var band = new THREE.Mesh(new THREE.CylinderGeometry(p.r * 0.96, p.r * 0.96, 0.28, 8), new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-      band.position.set(p.x, 3.0, p.z); arena.add(band);
+      band.position.y = 3.0; p.group.add(band); p.body = body; arena.add(p.group);
     });
 
     var qj = new THREE.Group(); qj.position.set(0, 1.0, -DECK_R - 3.6);
@@ -1777,12 +1803,32 @@
       return g;
     }
     var nextThrowHammer = false;
-    var handMjolnir = buildMjolnir(0.88); handMjolnir.position.set(-0.20,-0.28,0.28); handMjolnir.rotation.z=-0.28; armL.add(handMjolnir); handMjolnir.visible=false;
+    var handMjolnir = buildMjolnir(0.88); handMjolnir.position.set(0.20,-0.28,0.28); handMjolnir.rotation.z=0.28; armR.add(handMjolnir); handMjolnir.visible=false;
+    // Fulmini persistenti attorno alla testa del martello: piccoli archi geometrici animati.
+    function addMjolnirLightning(hammer, scale) {
+      var electric = new THREE.Group(); hammer.add(electric);
+      var boltMats = [];
+      for (var bi=0; bi<5; bi++) {
+        var pts=[]; var ang=bi*Math.PI*2/5; var rad=0.23*scale;
+        pts.push(new THREE.Vector3(Math.cos(ang)*rad,0.18*scale,Math.sin(ang)*rad));
+        for(var bj=1; bj<5; bj++){ var a=ang+(Math.random()-0.5)*0.7; var rr=rad+(Math.random()-0.5)*0.12*scale; pts.push(new THREE.Vector3(Math.cos(a)*rr,(0.18-bj*0.095)*scale,Math.sin(a)*rr)); }
+        pts.push(new THREE.Vector3(Math.cos(ang+0.35)*rad*1.35,-0.28*scale,Math.sin(ang+0.35)*rad*1.35));
+        var geo=new THREE.BufferGeometry().setFromPoints(pts); var mat=new THREE.LineBasicMaterial({color:bi%2?0x60a5fa:0xe0f2fe,transparent:true,opacity:0.88, blending:THREE.AdditiveBlending});
+        var line=new THREE.Line(geo,mat); electric.add(line); boltMats.push(mat);
+      }
+      var glow=new THREE.PointLight(0x60a5fa,1.8,2.4); glow.position.set(0,0.1*scale,0); electric.add(glow);
+      return {group:electric,mats:boltMats,light:glow,phase:Math.random()*6.28};
+    }
     var flyMjolnir = buildMjolnir(1.12); flyMjolnir.rotation.z=Math.PI*0.5; flyShieldPivot.add(flyMjolnir); flyMjolnir.visible=false;
+    var heldHammerFx = addMjolnirLightning(handMjolnir,0.88);
+    var flyingHammerFx = addMjolnirLightning(flyMjolnir,1.12);
     function syncHeldWeapon() {
       var endgame = curSkinDef && curSkinDef.id === 'endgame';
-      handShield.group.visible = shield.state === 'HAND' && !(endgame && nextThrowHammer);
-      handMjolnir.visible = shield.state === 'HAND' && endgame && nextThrowHammer;
+      // In Endgame Steve impugna SEMPRE lo scudo a sinistra e Mjolnir a destra.
+      // Solo l'oggetto lanciato lascia temporaneamente la mano.
+      handShield.group.visible = shield.state === 'HAND' || (endgame && shield.isHammer);
+      handMjolnir.visible = endgame && (shield.state === 'HAND' || !shield.isHammer);
+      if (!endgame) { handShield.group.visible = shield.state === 'HAND'; handMjolnir.visible = false; }
     }
 
 
@@ -2348,7 +2394,7 @@
     var threatLayer = document.getElementById('threat-layer');
     var popLayer = document.getElementById('comic-pop-layer');
     var tmpV = new THREE.Vector3(), tmpP1 = new THREE.Vector3(), tmpP2 = new THREE.Vector3(), tmpDir = new THREE.Vector3(), tmpUp = new THREE.Vector3(0, 1, 0);
-    var mode = 'TITLE', gameType = 'WAVES', gauntletIdx = 0, selectedBossIdx = 0;
+    var mode = 'TITLE', gameType = 'WAVES', gauntletIdx = 0, selectedBossIdx = 0, storyMission = 0;
     var wave = 1, score = 0, comboHits = 0, maxCombo = 0, comboTimer = 0, parries = 0;
     var fovKick = 0, slowTimer = 0, hitstopTimer = 0, shake = 0, camYaw = 0, camOrbit = 0, joyMoveX = 0, joyMoveY = 0;
     var timeSinceLastEnemyAttack = 0;
@@ -2358,7 +2404,7 @@
     var SHIELD_RETURN_SPEED = 22; // via di mezzo tra 32 (originale) e 12
     var player = {
       x: 0, y: 0, z: 5, rot: Math.PI,
-      hp: 100, maxHp: 100, rallyHp: 100, stamina: 100, maxStamina: 100, ult: 0,
+      hp: 100, maxHp: 100 * (1 + (save.skills.vitality || 0) * 0.08), rallyHp: 100 * (1 + (save.skills.vitality || 0) * 0.08), stamina: 100, maxStamina: 100, ult: 0,
       state: 'idle', guarding: false, parryWin: 0, counterWin: 0, dodgeT: 0, dodgeCD: 0, dodgeDirX: 0, dodgeDirZ: 1,
       comboIndex: 0, comboWindowTimer: 0, comboBuffered: false, atkMove: null, atkT: 0, atkHitsDone: 0, locked: null,
       catchT: 0, invulnT: 0, slowDebuffT: 0, exTarget: null
@@ -2369,6 +2415,7 @@
       bankAngle: 0, prevAng: 0, hitIds: new Set(), isHammer: false, lightningT: 0
     };
     var shieldSpamHeat = 0, shieldSpamDecayT = 0, meleeChargeCount = 0, shieldEmpowered = false, shieldCharging = false;
+    var mjolnirBoltCooldown = 0;
     var shieldHoldTimer = null, atkHoldTimer = null, atkHeldBreak = false;
     var BOUNCE_DECAY = [1.0, 0.82, 0.66, 0.52];
     var enemies = [], projectiles = [], particles = [], slashes = [], pendingSpawns = [], nextId = 1;
@@ -2436,6 +2483,72 @@
       w.position.set(x, 0.09, z); w.rotation.x = -Math.PI * 0.5; w.scale.setScalar(size); scene.add(w);
       slashes.push({ mesh: w, life: life, max: life, base: size });
     }
+    // Scarica di Mjolnir: fulmine ramificato dal cielo al punto d'impatto.
+    // Gli oggetti vengono inseriti nel normale ciclo di pulizia delle slashes.
+    function spawnThunderStrike(x, z, power) {
+      var height = 7.8, endY = 0.22, branches = power || 1;
+      for (var b = 0; b < 3; b++) {
+        var pts = [], px = x + (Math.random() - 0.5) * 1.25, pz = z + (Math.random() - 0.5) * 1.25;
+        pts.push(new THREE.Vector3(px, height, pz));
+        for (var k = 1; k < 8; k++) {
+          var t = k / 8; px = x + (Math.random() - 0.5) * (1.45 * (1 - t)); pz = z + (Math.random() - 0.5) * (1.45 * (1 - t));
+          pts.push(new THREE.Vector3(px, height + (endY - height) * t, pz));
+        }
+        pts.push(new THREE.Vector3(x, endY, z));
+        var geo = new THREE.BufferGeometry().setFromPoints(pts);
+        var mat = new THREE.LineBasicMaterial({ color: b === 1 ? 0xffffff : 0x60a5fa, transparent: true, opacity: b === 1 ? 1 : 0.82, blending: THREE.AdditiveBlending, depthWrite: false });
+        var line = new THREE.Line(geo, mat); line.frustumCulled = false; scene.add(line);
+        slashes.push({ mesh: line, life: 0.22 + Math.random() * 0.08, max: 0.30 });
+      }
+      spawnSparks(x, 0.28, z, 0x93c5fd, 22);
+      addRing(x, z, 0x60a5fa, 3.8 * branches, 0.52);
+      shake = Math.max(shake, 0.38);
+    }
+
+    function spawnMjolnirArc(target) {
+      var sx = player.x + Math.sin(player.rot) * 0.62 + 0.22;
+      var sy = 1.72;
+      var sz = player.z + Math.cos(player.rot) * 0.62;
+      var ex = target.x, ey = 2.0 + (target.y || 0), ez = target.z;
+      var dx = ex - sx, dy = ey - sy, dz = ez - sz;
+      var len = Math.hypot(dx, dy, dz) || 1;
+      var sideX = -dz / Math.hypot(dx, dz) || 1, sideZ = dx / Math.hypot(dx, dz) || 0;
+      for (var branch = 0; branch < 3; branch++) {
+        var pts = [new THREE.Vector3(sx, sy, sz)];
+        var steps = 8;
+        for (var i = 1; i < steps; i++) {
+          var t = i / steps, jitter = (1 - Math.abs(0.5 - t) * 1.6) * (branch === 0 ? 0.34 : 0.18);
+          pts.push(new THREE.Vector3(sx + dx*t + sideX*(Math.random()-.5)*jitter, sy + dy*t + (Math.random()-.5)*jitter, sz + dz*t + sideZ*(Math.random()-.5)*jitter));
+        }
+        pts.push(new THREE.Vector3(ex, ey, ez));
+        var geo = new THREE.BufferGeometry().setFromPoints(pts);
+        var mat = new THREE.LineBasicMaterial({ color: branch === 0 ? 0xffffff : 0x60a5fa, transparent: true, opacity: branch === 0 ? 1 : .82, blending: THREE.AdditiveBlending, depthWrite: false });
+        var line = new THREE.Line(geo, mat); line.frustumCulled = false; scene.add(line);
+        slashes.push({ mesh: line, life: .20 + Math.random()*.08, max: .28 });
+      }
+      spawnSparks(ex, ey, ez, 0x93c5fd, 26);
+      spawnThunderStrike(ex, ez, 1.0);
+      shake = Math.max(shake, .24);
+    }
+
+    function triggerMjolnirBolt() {
+      if (mode !== 'PLAY' || !curSkinDef || curSkinDef.id !== 'endgame' || mjolnirBoltCooldown > 0) return;
+      var target = findBestTarget(24);
+      if (!target) {
+        var fx = player.x + Math.sin(player.rot) * 10;
+        var fz = player.z + Math.cos(player.rot) * 10;
+        spawnThunderStrike(fx, fz, 1.15);
+        spawnPop('FULMINE!', '#bfdbfe', fx, 2.5, fz);
+      } else {
+        spawnMjolnirArc(target);
+        damageEnemy(target, target.isBoss ? 38 : 54, target.isBoss ? 30 : 42, 'SHIELD', 4.5, .4);
+        spawnPop('FULMINE DI MJOLNIR!', '#bfdbfe', target.x, 3.1, target.z);
+      }
+      mjolnirBoltCooldown = 6.5;
+      sfx.boom(); flashSpeed();
+      var btn = document.getElementById('btn-thunder'); if (btn) btn.classList.add('cooldown');
+    }
+
     function spawnSparks(x, y, z, color, count) {
       if ((count || 8) >= 8) {
         var bs = new THREE.Sprite(new THREE.SpriteMaterial({ map: burstTex, color: 0xffffff, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, rotation: Math.random() * 3 }));
@@ -2658,9 +2771,28 @@
       }
     }
 
+    function startStoryMission(index) {
+      storyMission = Math.max(0, Math.min(STORY_MISSIONS.length - 1, index));
+      startRun('STORY', STORY_MISSIONS[storyMission].boss);
+    }
+
+    function damagePillar(p, amount, x, z) {
+      if (!p || p.broken) return;
+      p.hp -= amount; spawnSparks(x == null ? p.x : x, 1.5, z == null ? p.z : z, 0xfacc15, 10);
+      if (p.hp <= 0) { p.broken = true; p.group.visible = false; shake = Math.max(shake, 0.32); spawnSparks(p.x, 1.8, p.z, 0x94a3b8, 28); spawnPop('COPERTURA DISTRUTTA!', '#facc15', p.x, 3.0, p.z); sfx.pillarHit(); }
+    }
+
     function spawnWave() {
       document.getElementById('wave-label').textContent = gameType === 'WAVES' ? 'ONDATA ' + wave : 'BOSS ' + ((gameType === 'GAUNTLET' ? gauntletIdx : selectedBossIdx) + 1) + '/7';
       timeSinceLastEnemyAttack = 0;
+      if (gameType === 'STORY') {
+        spawnDirector.active = false; spawnDirector.remainingQueue = [];
+        var sm = STORY_MISSIONS[storyMission]; initWaveChallenge(true);
+        enemies.push(createEnemy('boss', 0, -9, BOSSES[sm.boss]));
+        showBanner(sm.title, sm.sub); updateWaveTracker();
+        var storyLabel = document.getElementById('wave-label'); if (storyLabel) storyLabel.textContent = 'STORIA • ' + (storyMission + 1) + '/5';
+        return;
+      }
       if (gameType === 'BOSS' || gameType === 'GAUNTLET') {
         spawnDirector.active = false; spawnDirector.remainingQueue = [];
         var b = BOSSES[gameType === 'GAUNTLET' ? gauntletIdx : selectedBossIdx];
@@ -2712,6 +2844,7 @@
       threatLayer.innerHTML = '';
       spawnDirector.active = false; spawnDirector.remainingQueue = [];
       shield.state = 'HAND'; shield.isHammer = false; shield.curveSign = 1; shield.bankAngle = 0; shield.prevAng = 0;
+      mjolnirBoltCooldown = 0;
       player.dodgeCD = 0; player.catchT = 0; player.invulnT = 0; player.slowDebuffT = 0; player.exTarget = null;
       lastExReady = false; waveChallenge = null;
       flyShieldPivot.visible = false; flyMjolnir.visible = false; flyShield.group.visible = true; shieldTrailMesh.visible = false; syncHeldWeapon();
@@ -2722,7 +2855,7 @@
 
     function startRun(type, bIdx) {
       sfx.ensure(); clearCombat();
-      gameType = type; if (typeof bIdx === 'number') selectedBossIdx = bIdx;
+      gameType = type; if (typeof bIdx === 'number') selectedBossIdx = bIdx; pillars.forEach(function(pl){ pl.hp=3; pl.broken=false; pl.group.visible=true; });
       gauntletIdx = 0; wave = 1; score = 0; comboHits = 0; maxCombo = 0; parries = 0;
       shieldSpamHeat = 0; meleeChargeCount = 0; shieldEmpowered = false; shieldCharging = false;
       player.x = 0; player.y = 0; player.z = 5; player.rot = Math.PI;
@@ -2750,7 +2883,7 @@
 
     function damageEnemy(e, dmg, post, src, kb, lift) {
       if (!e || !e.alive) return;
-      var fd = Math.round((e.staggerT > 0 ? dmg * 1.45 : dmg) * (curSkinDef.dmg || 1.0));
+      var fd = Math.round((e.staggerT > 0 ? dmg * 1.45 : dmg) * (curSkinDef.dmg || 1.0) * (1 + (save.skills.power || 0) * 0.045));
       if (src === 'MELEE' || src === 'BREAK') {
         shieldSpamHeat = Math.max(0, shieldSpamHeat - 1.15);
         if (!shieldEmpowered) { meleeChargeCount++; if (meleeChargeCount >= 3) { shieldEmpowered = true; meleeChargeCount = 0; sfx.parry(); spawnPop('POTENZIATO!', '#22d3ee', player.x, 2.8, player.z); updateShieldPips(); } }
@@ -2788,6 +2921,7 @@
     function killEnemy(e, ringOut) {
       if (!e.alive) return; e.alive = false;
       score += Math.round((e.isBoss ? 500 : (ringOut ? 220 : 120)) * curDiff().score);
+      var earnedXp = e.isBoss ? 220 : (ringOut ? 28 : 18); save.xp += earnedXp; if (e.isBoss) save.skillPoints += 1; persist();
       spawnPop(ringOut ? 'RING-OUT!' : (e.isBoss ? 'KRAKOOM!' : 'KO!'), ringOut ? '#38bdf8' : '#facc15', e.x, 2.5, e.z);
       sfx.boom();
       if (e.teleGroup) e.teleGroup.visible = false;
@@ -2806,7 +2940,7 @@
 
     function hurtPlayer(rawDmg, unblockable, applySlow) {
       if (player.invulnT > 0) return;
-      var dmg = Math.max(4, Math.round(rawDmg * curDiff().dmg));
+      var dmg = Math.max(4, Math.round(rawDmg * curDiff().dmg * (1 - (save.skills.guard || 0) * 0.035))); 
       if (player.state === 'dodge') { if (unblockable) { slowTimer = 0.24; sfx.parry(); spawnPop('SCHIVATA!', '#34d399', player.x, 2.5, player.z); } return; }
       if (player.parryWin > 0 && !unblockable) {
         parries++; player.stamina = Math.min(player.maxStamina, player.stamina + 35); player.counterWin = 1.6; player.ult = Math.min(100, player.ult + 16);
@@ -2937,9 +3071,10 @@
       flyShieldPivot.rotation.set(0, Math.atan2(shield.vx, shield.vz), 0);
       shield.prevAng = Math.atan2(shield.vz, shield.vx); shield.bankAngle = 0;
       resetShieldTrail(shield.x, shield.y, shield.z);
-      handShield.group.visible = false; handMjolnir.visible = false;
-      flyShield.group.visible = true; flyMjolnir.visible = !!isHammer;
-      flyShield.group.visible = !isHammer; flyShieldPivot.visible = true;
+      // Lancia un solo oggetto per volta: l'altro resta ben visibile nella mano corretta.
+      handShield.group.visible = !!isHammer;
+      handMjolnir.visible = !!(curSkinDef && curSkinDef.id === 'endgame' && !isHammer);
+      flyShield.group.visible = !isHammer; flyMjolnir.visible = !!isHammer; flyShieldPivot.visible = true;
       if (curSkinDef && curSkinDef.id === 'endgame') nextThrowHammer = !nextThrowHammer;
       updateStepBadge();
       if (isHammer) { sfx.boom(); spawnPop('MJOLNIR • FULMINE!', '#93c5fd', player.x, 2.7, player.z); flashSpeed(); }
@@ -2987,7 +3122,7 @@
       player.dodgeDirZ = mv.len > 0.1 ? mv.z : Math.cos(player.rot);
       sfx.whoosh();
     }
-    function triggerOnda() { if (mode !== 'PLAY' || player.ult < 100) return; player.ult = 0; flashSpeed(); sfx.boom(); shake = 0.65; spawnPop('KRAKOOM!', '#facc15', player.x, 2.8, player.z); enemies.forEach(function(e) { if (e.alive && Math.hypot(e.x - player.x, e.z - player.z) < 13) damageEnemy(e, 95, 90, 'SHIELD', 11, 3.0); }); }
+    function triggerOnda() { if (mode !== 'PLAY' || player.ult < 100) return; player.ult = 0; flashSpeed(); sfx.boom(); shake = 0.65; spawnPop('KRAKOOM!', '#facc15', player.x, 2.8, player.z); var ultTargets = enemies.filter(function(e) { return e.alive && Math.hypot(e.x-player.x,e.z-player.z)<10; }).sort(function(a,b){ return Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z); }).slice(0,3); ultTargets.forEach(function(e){ damageEnemy(e, 62, 58, 'SHIELD', 8, 1.5); }); }
     function toggleLock() { player.locked = (player.locked && player.locked.alive) ? null : findBestTarget(30); document.getElementById('lock-btn').classList.toggle('active', !!player.locked); }
 
     function endRun(win) {
@@ -2995,11 +3130,11 @@
       document.getElementById('hud-layer').classList.remove('active'); document.getElementById('hud-layer').classList.remove('frosted');
       document.getElementById('touch-controls').classList.remove('active');
       document.getElementById('cam-layer').classList.remove('active');
-      save.bank += Math.round(score * 0.45); persist();
+      save.bank += Math.round(score * 0.45); save.xp += Math.max(20, Math.round(score * 0.08)); persist();
       document.getElementById('res-title').textContent = win ? 'VITTORIA!' : 'MISSIONE FALLITA';
       document.getElementById('res-score').textContent = score; document.getElementById('res-combo').textContent = maxCombo;
       document.getElementById('res-parry').textContent = parries; document.getElementById('res-rank').textContent = getRank();
-      document.getElementById('btn-res-next').textContent = (win && gameType === 'GAUNTLET' && gauntletIdx < 6) ? 'PROSSIMO BOSS' : 'RIPROVA';
+      document.getElementById('btn-res-next').textContent = (win && gameType === 'GAUNTLET' && gauntletIdx < 6) ? 'PROSSIMO BOSS' : (win && gameType === 'STORY' && storyMission < STORY_MISSIONS.length - 1 ? 'PROSSIMA MISSIONE' : (win && gameType === 'STORY' ? 'CAMPAGNA COMPLETATA' : 'RIPROVA'));
       document.getElementById('menu-result').classList.remove('hidden');
     }
 
@@ -3075,11 +3210,12 @@
     gBtn.addEventListener('pointerup', guardUp); gBtn.addEventListener('pointercancel', guardUp); gBtn.addEventListener('pointerleave', guardUp);
     document.getElementById('btn-dodge').addEventListener('pointerdown', function(e) { e.preventDefault(); sfx.ensure(); triggerDodge(); });
     document.getElementById('btn-surge').addEventListener('pointerdown', function(e) { e.preventDefault(); sfx.ensure(); triggerOnda(); });
+    document.getElementById('btn-thunder').addEventListener('pointerdown', function(e) { e.preventDefault(); sfx.ensure(); triggerMjolnirBolt(); });
     document.getElementById('lock-btn').addEventListener('pointerdown', function(e) { e.preventDefault(); toggleLock(); });
     document.getElementById('btn-audio').addEventListener('pointerdown', function(e) { e.preventDefault(); save.audio = save.audio === 'ON' ? 'OFF' : 'ON'; sfx.muted = save.audio === 'OFF'; persist(); syncSettingsUI(); });
     document.getElementById('btn-pause').addEventListener('pointerdown', function(e) { e.preventDefault(); openPause(); });
 
-    function hideAllOverlays() { ['menu-title', 'menu-boss', 'menu-skins', 'menu-pause', 'menu-result'].forEach(function(id) { document.getElementById(id).classList.add('hidden'); }); }
+    function hideAllOverlays() { ['menu-title', 'menu-boss', 'menu-skins', 'menu-skills', 'menu-pause', 'menu-result'].forEach(function(id) { document.getElementById(id).classList.add('hidden'); }); }
     function openPause() { if (mode !== 'PLAY') return; mode = 'PAUSE'; syncSettingsUI(); document.getElementById('menu-pause').classList.remove('hidden'); }
     function syncSettingsUI() {
       document.querySelectorAll('#opt-theme .set-opt').forEach(function(b) { b.classList.toggle('active', b.dataset.val === save.theme); });
@@ -3100,7 +3236,7 @@
     document.getElementById('btn-resume').addEventListener('click', function() { mode = 'PLAY'; hideAllOverlays(); });
     document.getElementById('btn-restart').addEventListener('click', function() { startRun(gameType, selectedBossIdx); });
     document.getElementById('btn-to-menu').addEventListener('click', function() { mode = 'TITLE'; clearCombat(); hideAllOverlays(); document.getElementById('hud-layer').classList.remove('active'); document.getElementById('touch-controls').classList.remove('active'); document.getElementById('cam-layer').classList.remove('active'); document.getElementById('menu-title').classList.remove('hidden'); });
-    document.getElementById('btn-res-next').addEventListener('click', function() { if (document.getElementById('res-title').textContent === 'VITTORIA!' && gameType === 'GAUNTLET' && gauntletIdx < 6) { gauntletIdx++; clearCombat(); player.hp = Math.min(player.maxHp, player.hp + 40); mode = 'PLAY'; hideAllOverlays(); document.getElementById('hud-layer').classList.add('active'); document.getElementById('touch-controls').classList.add('active'); document.getElementById('cam-layer').classList.add('active'); spawnWave(); } else startRun(gameType, selectedBossIdx); });
+    document.getElementById('btn-res-next').addEventListener('click', function() { if (document.getElementById('res-title').textContent === 'VITTORIA!' && gameType === 'GAUNTLET' && gauntletIdx < 6) { gauntletIdx++; clearCombat(); player.hp = Math.min(player.maxHp, player.hp + 40); mode = 'PLAY'; hideAllOverlays(); document.getElementById('hud-layer').classList.add('active'); document.getElementById('touch-controls').classList.add('active'); document.getElementById('cam-layer').classList.add('active'); spawnWave(); } else if (document.getElementById('res-title').textContent === 'VITTORIA!' && gameType === 'STORY' && storyMission < STORY_MISSIONS.length - 1) { save.storyProgress=Math.max(save.storyProgress||0,storyMission+1); persist(); startStoryMission(storyMission + 1); } else if (document.getElementById('res-title').textContent === 'VITTORIA!' && gameType === 'STORY') { save.storyProgress = STORY_MISSIONS.length; persist(); mode = 'TITLE'; hideAllOverlays(); document.getElementById('menu-title').classList.remove('hidden'); } else startRun(gameType, selectedBossIdx); });
     document.getElementById('btn-res-menu').addEventListener('click', function() { mode = 'TITLE'; clearCombat(); hideAllOverlays(); document.getElementById('menu-title').classList.remove('hidden'); });
 
     document.getElementById('btn-boss-menu').addEventListener('click', function() {
@@ -3110,6 +3246,12 @@
     });
     document.getElementById('btn-gauntlet').addEventListener('click', function() { startRun('GAUNTLET', 0); });
     document.getElementById('btn-boss-back').addEventListener('click', function() { hideAllOverlays(); document.getElementById('menu-title').classList.remove('hidden'); });
+    function renderSkills() {
+      document.getElementById('skill-xp').textContent = save.xp; document.getElementById('skill-points').textContent = save.skillPoints;
+      var defs = [{id:'power',name:'FORZA VIBRANIO',desc:'+4,5% danni per livello'},{id:'guard',name:'DIFESA TATTICA',desc:'-3,5% danni subiti per livello'},{id:'vitality',name:'RESISTENZA',desc:'+8% salute massima per livello'}];
+      var grid = document.getElementById('skill-grid'); grid.innerHTML = '';
+      defs.forEach(function(d) { var lvl = save.skills[d.id] || 0; var b = document.createElement('button'); b.type='button'; b.className='card-item'; b.innerHTML='<strong>'+d.name+' • LIV. '+lvl+'/5</strong><small>'+d.desc+' • Costo: 1 punto</small>'; b.disabled = save.skillPoints < 1 || lvl >= 5; b.addEventListener('click', function(){ if(save.skillPoints<1 || (save.skills[d.id]||0)>=5) return; save.skillPoints--; save.skills[d.id]=(save.skills[d.id]||0)+1; if(d.id==='vitality'){ player.maxHp=100*(1+save.skills.vitality*.08); player.hp=Math.min(player.maxHp,player.hp+8); player.rallyHp=player.maxHp; } persist(); renderSkills(); }); grid.appendChild(b); });
+    }
     function renderSkins() {
       document.getElementById('bank-pts').textContent = save.bank; var grid = document.getElementById('skin-grid'); grid.innerHTML = '';
       SKINS.forEach(function(sk) {
@@ -3120,6 +3262,8 @@
         grid.appendChild(el);
       });
     }
+    document.getElementById('btn-skill-menu').addEventListener('click', function() { mode='SKIN'; renderSkills(); hideAllOverlays(); document.getElementById('menu-skills').classList.remove('hidden'); });
+    document.getElementById('btn-skill-back').addEventListener('click', function() { mode='TITLE'; hideAllOverlays(); document.getElementById('menu-title').classList.remove('hidden'); });
     document.getElementById('btn-skin-menu').addEventListener('click', function() { mode = 'SKIN'; renderSkins(); hideAllOverlays(); document.getElementById('menu-skins').classList.remove('hidden'); });
     document.getElementById('btn-skin-back').addEventListener('click', function() { mode = 'TITLE'; hideAllOverlays(); document.getElementById('menu-title').classList.remove('hidden'); });
 
@@ -3301,6 +3445,7 @@
         if (player.parryWin > 0) player.parryWin -= rawDt;
         if (player.counterWin > 0) player.counterWin -= rawDt;
         if (player.dodgeCD > 0) player.dodgeCD = Math.max(0, player.dodgeCD - rawDt);
+        if (mjolnirBoltCooldown > 0) mjolnirBoltCooldown = Math.max(0, mjolnirBoltCooldown - rawDt);
         if (player.invulnT > 0) player.invulnT = Math.max(0, player.invulnT - rawDt);
         if (player.slowDebuffT > 0) player.slowDebuffT = Math.max(0, player.slowDebuffT - rawDt);
         if (player.catchT > 0) player.catchT = Math.max(0, player.catchT - rawDt);
@@ -3435,7 +3580,7 @@
         }
 
         var cd = Math.hypot(player.x, player.z); if (cd > DECK_R - 0.9) { player.x = (player.x / cd) * (DECK_R - 0.9); player.z = (player.z / cd) * (DECK_R - 0.9); }
-        pillars.forEach(function(pl) { var dx = player.x - pl.x, dz = player.z - pl.z, d = Math.hypot(dx, dz); if (d < pl.r + 0.65) { player.x = pl.x + (dx / (d || 1)) * (pl.r + 0.65); player.z = pl.z + (dz / (d || 1)) * (pl.r + 0.65); } });
+        pillars.forEach(function(pl) { if (pl.broken) return; var dx = player.x - pl.x, dz = player.z - pl.z, d = Math.hypot(dx, dz); if (d < pl.r + 0.65) { player.x = pl.x + (dx / (d || 1)) * (pl.r + 0.65); player.z = pl.z + (dz / (d || 1)) * (pl.r + 0.65); } });
         // in parata: si gira verso chi sta per colpire (il più imminente)
         var att = null;
         if (player.guarding) {
@@ -3458,11 +3603,20 @@
           }
         } else lockRing.visible = false;
 
+        // Fulmini vivi su Mjolnir: pulsazione luminosa e scariche che guizzano attorno alla testa.
+        var lightningClock = now * 0.001;
+        [heldHammerFx, flyingHammerFx].forEach(function(fx, fi) {
+          if (!fx) return; var pulse = 0.58 + 0.42 * Math.sin(lightningClock * (fi ? 19 : 12) + fx.phase);
+          fx.group.rotation.y = Math.sin(lightningClock * 3.2 + fx.phase) * 0.24;
+          fx.mats.forEach(function(mat, mi) { mat.opacity = 0.28 + pulse * (0.52 + 0.18 * Math.sin(lightningClock * 21 + mi * 2.1)); });
+          fx.light.intensity = 0.65 + pulse * 2.2;
+        });
+
         // Horizontal Boomerang Shield
         if (shield.state === 'FLYING' || shield.state === 'RETURNING') {
           var sPrevX = shield.x, sPrevZ = shield.z;
           shield.flightT += dt; shield.x += shield.vx * dt; shield.z += shield.vz * dt;
-          if (shield.isHammer) { shield.lightningT -= dt; if (shield.lightningT <= 0) { shield.lightningT = 0.075; spawnSparks(shield.x, shield.y + (Math.random() - 0.5) * 0.35, shield.z, 0x60a5fa, 5); } }
+          if (shield.isHammer) { shield.lightningT -= dt; if (shield.lightningT <= 0) { shield.lightningT = 0.055; spawnSparks(shield.x, shield.y + (Math.random() - 0.5) * 0.42, shield.z, 0x60a5fa, 8); if (Math.random() < 0.24) spawnSparks(shield.x, 0.22, shield.z, 0xe0f2fe, 5); } }
           if (shield.state === 'FLYING' && shield.flightT >= 2.4) returnShield();
           if (shield.state === 'FLYING') {
             var hitPillar = null, bestPT = 2;
@@ -3472,6 +3626,7 @@
               if (pt >= 0 && pt < bestPT) { bestPT = pt; hitPillar = pl; }
             }
             if (hitPillar) {
+              damagePillar(hitPillar, shield.isHammer ? 2 : 1, shield.x, shield.z);
               var pix = sPrevX + (shield.x - sPrevX) * bestPT, piz = sPrevZ + (shield.z - sPrevZ) * bestPT;
               var pdx = (bestPT === 0) ? -shield.vx : (pix - hitPillar.x), pdz = (bestPT === 0) ? -shield.vz : (piz - hitPillar.z);
               var pd = Math.hypot(pdx, pdz);
@@ -3540,10 +3695,11 @@
                 var directDamage = Math.round(base * decay * (shield.isHammer ? 1.38 : 1));
                 damageEnemy(hitE, directDamage, shield.banked ? 48 : 30, 'SHIELD', shield.isHammer ? 8.5 : 5.5, shield.isHammer ? 1.2 : 0);
                 if (shield.isHammer) {
-                  // Impatto elettrico ad area: danno secondario ridotto ai nemici vicini.
-                  spawnSparks(hitE.x, 0.18, hitE.z, 0x60a5fa, 18); addRing(hitE.x, hitE.z, 0x60a5fa, 2.8, 0.48);
-                  flashSpeed(); sfx.boom(); spawnPop('ONDA DEL TUONO!', '#93c5fd', hitE.x, 3.0, hitE.z);
-                  for (var hi = 0; hi < enemies.length; hi++) { var near = enemies[hi]; if (near.alive && near.id !== hitE.id && Math.hypot(near.x-hitE.x, near.z-hitE.z) < 3.25) damageEnemy(near, 17, 16, 'SHIELD', 3.0, 0.35); }
+                  // Impatto cinematografico: fulmine verticale, scarica a terra, onda d'urto e tuono.
+                  spawnThunderStrike(hitE.x, hitE.z, 1);
+                  spawnSparks(hitE.x, 0.18, hitE.z, 0x60a5fa, 24); addRing(hitE.x, hitE.z, 0x60a5fa, 3.2, 0.55);
+                  flashSpeed(); sfx.boom(); spawnPop('FULMINE DI MJOLNIR!', '#93c5fd', hitE.x, 3.0, hitE.z);
+                  var splashTarget = null, splashDist = 2.15; for (var hi = 0; hi < enemies.length; hi++) { var near = enemies[hi]; if (!near.alive || near.id === hitE.id) continue; var nd = Math.hypot(near.x-hitE.x, near.z-hitE.z); if (nd < splashDist) { splashDist = nd; splashTarget = near; } } if (splashTarget) damageEnemy(splashTarget, 10, 9, 'SHIELD', 2.0, 0.15);
                 }
                 shield.bounceCount++; shield.bouncesLeft--; waveChallengeEvent('multi', shield.bounceCount); if (!shield.isHammer) sfx.clang(shield.bounceCount);
                 spawnPop(shield.bounceCount + '/' + shield.maxBounces + (shield.bouncesLeft <= 0 ? ' MAX!' : ' PING!'), shield.bouncesLeft <= 0 ? '#facc15' : '#22d3ee', hitE.x, 2.5, hitE.z);
@@ -3847,7 +4003,7 @@ e.anim.spinParts.forEach(function(sp) { sp.m.rotation[sp.axis] += dt * sp.spd; }
 
           // Collisione pilastri e limiti arena (boss sempre dentro l'arena)
           for (var epi = 0; epi < pillars.length; epi++) {
-            var epl = pillars[epi];
+            var epl = pillars[epi]; if (epl.broken) continue;
             var pdx2 = e.x - epl.x, pdz2 = e.z - epl.z;
             var pd2 = Math.hypot(pdx2, pdz2) || 0.001;
             var pMin = epl.r + (e.isBoss ? 1.55 : 0.85);
@@ -3934,6 +4090,7 @@ e.anim.spinParts.forEach(function(sp) { sp.m.rotation[sp.axis] += dt * sp.spd; }
             var hitT = shieldSegCircleHit(pPrevX, pPrevZ, pNextX, pNextZ, ppl.x, ppl.z, ppl.r + 0.16);
             if (hitT >= 0) {
               var hx = pPrevX + (pNextX - pPrevX) * hitT, hz = pPrevZ + (pNextZ - pPrevZ) * hitT;
+              damagePillar(ppl, pr.reflected ? 2 : 1, hx, hz);
               spawnSparks(hx, 1.35, hz, pr.reflected ? 0x22d3ee : 0xfacc15, 7);
               sfx.pillarHit();
               scene.remove(pr.mesh); disposeObj(pr.mesh); projectiles.splice(pi, 1);
@@ -4043,6 +4200,11 @@ e.anim.spinParts.forEach(function(sp) { sp.m.rotation[sp.axis] += dt * sp.spd; }
         var dodgeBtn = document.getElementById('btn-dodge');
         var dodgeRing = document.getElementById('dodge-ring');
         var dodgeLabel = document.getElementById('dodge-label');
+        var thunderBtn = document.getElementById('btn-thunder');
+        var thunderLabel = document.getElementById('thunder-label');
+        var hasMjolnir = !!(curSkinDef && curSkinDef.id === 'endgame');
+        if (thunderBtn) { thunderBtn.disabled = !hasMjolnir || mjolnirBoltCooldown > 0; thunderBtn.style.display = hasMjolnir ? 'flex' : 'none'; }
+        if (thunderLabel) thunderLabel.textContent = !hasMjolnir ? 'FULMINE' : (mjolnirBoltCooldown > 0 ? mjolnirBoltCooldown.toFixed(1) + 's' : 'FULMINE');
         var dodgeCooling = player.dodgeCD > 0;
         dodgeBtn.classList.toggle('cooldown', dodgeCooling);
         if (dodgeRing) dodgeRing.setAttribute('stroke-dashoffset', String(169.6 * (player.dodgeCD / DODGE_COOLDOWN)));
