@@ -267,9 +267,6 @@
   #btn-surge { grid-column: 3; grid-row: 1; width: var(--btn-sm); height: var(--btn-sm); background: #1e293b; color: #facc15; opacity: 0.55; pointer-events: none; }
   #btn-surge.ready { opacity: 1; pointer-events: auto; background: #facc15; color: #13162b; }
   #btn-surge svg.ring { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; }
-  #btn-thunder { grid-column: 2; grid-row: 1; width: var(--btn-sm); height: var(--btn-sm); background: linear-gradient(145deg, #60a5fa, #1d4ed8); color: #eff6ff; border-color: #bfdbfe; box-shadow: 0 0 14px rgba(96,165,250,.7), 0 5px 0 #13162b; }
-  #btn-thunder:disabled { opacity: .42; filter: grayscale(.8); box-shadow: 0 3px 0 #13162b; }
-  #btn-thunder svg { width: 42%; height: 42%; }
   #btn-shield { grid-column: 2; grid-row: 2; width: var(--btn-md); height: var(--btn-md); background: linear-gradient(145deg, #2563eb, #0d46a8); }
   #btn-shield.empowered { border-color: #facc15; box-shadow: 0 0 16px #22d3ee, 0 5px 0 #13162b; }
   #btn-shield.charging { border-color: #facc15; box-shadow: 0 0 18px #facc15, 0 5px 0 #13162b; }
@@ -428,13 +425,9 @@
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg>
       <span>ONDA</span>
     </button>
-    <button class="act-btn" id="btn-thunder" type="button" aria-label="Fulmine di Mjolnir">
-      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 1L4 13h6l-1 10 11-14h-7z"/></svg>
-      <span id="thunder-label">FULMINE</span>
-    </button>
     <button class="act-btn" id="btn-shield" type="button">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg>
-      <span>SCUDO</span>
+      <span id="throw-label">LANCIO</span>
       <div id="shield-pips"><i class="sh-pip"></i><i class="sh-pip"></i><i class="sh-pip"></i><i class="sh-pip bonus"></i></div>
     </button>
     <button class="act-btn" id="btn-dodge" type="button">
@@ -1803,7 +1796,12 @@
       return g;
     }
     var nextThrowHammer = false;
-    var handMjolnir = buildMjolnir(0.88); handMjolnir.position.set(0.20,-0.28,0.28); handMjolnir.rotation.z=0.28; armR.add(handMjolnir); handMjolnir.visible=false;
+    var handMjolnir = buildMjolnir(0.88);
+    // Impugnatura centrata sul pugno destro: il manico attraversa il guanto,
+    // mentre la testa resta sopra la mano (non appoggiata davanti alla mano).
+    handMjolnir.position.set(0.015,-0.17,0.105);
+    handMjolnir.rotation.set(0,0,-0.06);
+    armR.add(handMjolnir); handMjolnir.visible=false;
     // Fulmini persistenti attorno alla testa del martello: piccoli archi geometrici animati.
     function addMjolnirLightning(hammer, scale) {
       var electric = new THREE.Group(); hammer.add(electric);
@@ -2415,7 +2413,6 @@
       bankAngle: 0, prevAng: 0, hitIds: new Set(), isHammer: false, lightningT: 0
     };
     var shieldSpamHeat = 0, shieldSpamDecayT = 0, meleeChargeCount = 0, shieldEmpowered = false, shieldCharging = false;
-    var mjolnirBoltCooldown = 0;
     var shieldHoldTimer = null, atkHoldTimer = null, atkHeldBreak = false;
     var BOUNCE_DECAY = [1.0, 0.82, 0.66, 0.52];
     var enemies = [], projectiles = [], particles = [], slashes = [], pendingSpawns = [], nextId = 1;
@@ -2529,24 +2526,6 @@
       spawnSparks(ex, ey, ez, 0x93c5fd, 26);
       spawnThunderStrike(ex, ez, 1.0);
       shake = Math.max(shake, .24);
-    }
-
-    function triggerMjolnirBolt() {
-      if (mode !== 'PLAY' || !curSkinDef || curSkinDef.id !== 'endgame' || mjolnirBoltCooldown > 0) return;
-      var target = findBestTarget(24);
-      if (!target) {
-        var fx = player.x + Math.sin(player.rot) * 10;
-        var fz = player.z + Math.cos(player.rot) * 10;
-        spawnThunderStrike(fx, fz, 1.15);
-        spawnPop('FULMINE!', '#bfdbfe', fx, 2.5, fz);
-      } else {
-        spawnMjolnirArc(target);
-        damageEnemy(target, target.isBoss ? 38 : 54, target.isBoss ? 30 : 42, 'SHIELD', 4.5, .4);
-        spawnPop('FULMINE DI MJOLNIR!', '#bfdbfe', target.x, 3.1, target.z);
-      }
-      mjolnirBoltCooldown = 6.5;
-      sfx.boom(); flashSpeed();
-      var btn = document.getElementById('btn-thunder'); if (btn) btn.classList.add('cooldown');
     }
 
     function spawnSparks(x, y, z, color, count) {
@@ -2844,7 +2823,6 @@
       threatLayer.innerHTML = '';
       spawnDirector.active = false; spawnDirector.remainingQueue = [];
       shield.state = 'HAND'; shield.isHammer = false; shield.curveSign = 1; shield.bankAngle = 0; shield.prevAng = 0;
-      mjolnirBoltCooldown = 0;
       player.dodgeCD = 0; player.catchT = 0; player.invulnT = 0; player.slowDebuffT = 0; player.exTarget = null;
       lastExReady = false; waveChallenge = null;
       flyShieldPivot.visible = false; flyMjolnir.visible = false; flyShield.group.visible = true; shieldTrailMesh.visible = false; syncHeldWeapon();
@@ -3210,7 +3188,6 @@
     gBtn.addEventListener('pointerup', guardUp); gBtn.addEventListener('pointercancel', guardUp); gBtn.addEventListener('pointerleave', guardUp);
     document.getElementById('btn-dodge').addEventListener('pointerdown', function(e) { e.preventDefault(); sfx.ensure(); triggerDodge(); });
     document.getElementById('btn-surge').addEventListener('pointerdown', function(e) { e.preventDefault(); sfx.ensure(); triggerOnda(); });
-    document.getElementById('btn-thunder').addEventListener('pointerdown', function(e) { e.preventDefault(); sfx.ensure(); triggerMjolnirBolt(); });
     document.getElementById('lock-btn').addEventListener('pointerdown', function(e) { e.preventDefault(); toggleLock(); });
     document.getElementById('btn-audio').addEventListener('pointerdown', function(e) { e.preventDefault(); save.audio = save.audio === 'ON' ? 'OFF' : 'ON'; sfx.muted = save.audio === 'OFF'; persist(); syncSettingsUI(); });
     document.getElementById('btn-pause').addEventListener('pointerdown', function(e) { e.preventDefault(); openPause(); });
@@ -3445,7 +3422,6 @@
         if (player.parryWin > 0) player.parryWin -= rawDt;
         if (player.counterWin > 0) player.counterWin -= rawDt;
         if (player.dodgeCD > 0) player.dodgeCD = Math.max(0, player.dodgeCD - rawDt);
-        if (mjolnirBoltCooldown > 0) mjolnirBoltCooldown = Math.max(0, mjolnirBoltCooldown - rawDt);
         if (player.invulnT > 0) player.invulnT = Math.max(0, player.invulnT - rawDt);
         if (player.slowDebuffT > 0) player.slowDebuffT = Math.max(0, player.slowDebuffT - rawDt);
         if (player.catchT > 0) player.catchT = Math.max(0, player.catchT - rawDt);
@@ -4200,16 +4176,13 @@ e.anim.spinParts.forEach(function(sp) { sp.m.rotation[sp.axis] += dt * sp.spd; }
         var dodgeBtn = document.getElementById('btn-dodge');
         var dodgeRing = document.getElementById('dodge-ring');
         var dodgeLabel = document.getElementById('dodge-label');
-        var thunderBtn = document.getElementById('btn-thunder');
-        var thunderLabel = document.getElementById('thunder-label');
-        var hasMjolnir = !!(curSkinDef && curSkinDef.id === 'endgame');
-        if (thunderBtn) { thunderBtn.disabled = !hasMjolnir || mjolnirBoltCooldown > 0; thunderBtn.style.display = hasMjolnir ? 'flex' : 'none'; }
-        if (thunderLabel) thunderLabel.textContent = !hasMjolnir ? 'FULMINE' : (mjolnirBoltCooldown > 0 ? mjolnirBoltCooldown.toFixed(1) + 's' : 'FULMINE');
         var dodgeCooling = player.dodgeCD > 0;
         dodgeBtn.classList.toggle('cooldown', dodgeCooling);
         if (dodgeRing) dodgeRing.setAttribute('stroke-dashoffset', String(169.6 * (player.dodgeCD / DODGE_COOLDOWN)));
         if (dodgeLabel) dodgeLabel.textContent = dodgeCooling ? (Math.ceil(player.dodgeCD * 10) / 10).toFixed(1) + 's' : 'SCHIVA';
         document.getElementById('shield-pill').textContent = shield.state === 'HAND' ? 'SCUDO OK' : 'IN VOLO';
+        var throwLabel = document.getElementById('throw-label');
+        if (throwLabel) throwLabel.textContent = (curSkinDef && curSkinDef.id === 'endgame') ? (nextThrowHammer ? 'MJOLNIR' : 'SCUDO') : 'SCUDO';
         document.getElementById('combo-count').textContent = comboHits + ' COLPI';
         document.getElementById('score-val').textContent = score + ' PT';
         document.getElementById('style-rank').textContent = getRank();
