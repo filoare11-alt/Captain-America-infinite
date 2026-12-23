@@ -1764,8 +1764,8 @@
     outfitBox(goldGear, 0, 1.12, 0.33, 0.56, 0.15, 0.08, 0xfacc15, 0.86, 0.24);
 
     var handShield = buildShield(0.92);
-    // Scudo sempre montato sul braccio SINISTRO (mano sinistra).
-    handShield.group.position.set(-0.16, -0.24, 0.26); handShield.group.rotation.y = -Math.PI * 0.32; armL.add(handShield.group);
+    // Scudo montato sul braccio DESTRO (mano destra).
+    handShield.group.position.set(0.16, -0.24, 0.26); handShield.group.rotation.y = Math.PI * 0.32; armR.add(handShield.group);
     var flyShieldPivot = new THREE.Group();
     flyShieldPivot.rotation.order = 'YXZ';
     flyShieldPivot.visible = false;
@@ -1788,11 +1788,11 @@
     }
     var nextThrowHammer = false;
     var handMjolnir = buildMjolnir(0.88);
-    // Mjolnir sempre montato sul braccio DESTRO (mano destra).
+    // Mjolnir montato sul braccio SINISTRO (mano sinistra).
     // Il manico passa al centro del pugno: il suo centro cade all'altezza del guanto.
-    handMjolnir.position.set(0,-0.17,0.015);
+    handMjolnir.position.set(-0.015,-0.17,0.015);
     handMjolnir.rotation.set(0,0,0);
-    armR.add(handMjolnir); handMjolnir.visible=false;
+    armL.add(handMjolnir); handMjolnir.visible=false;
     // Fulmini persistenti attorno alla testa del martello: piccoli archi geometrici animati.
     function addMjolnirLightning(hammer, scale) {
       var electric = new THREE.Group(); hammer.add(electric);
@@ -1813,7 +1813,7 @@
     var flyingHammerFx = addMjolnirLightning(flyMjolnir,1.12);
     function syncHeldWeapon() {
       var endgame = curSkinDef && curSkinDef.id === 'endgame';
-      // In Endgame Steve impugna SEMPRE lo scudo a sinistra e Mjolnir a destra.
+      // In Endgame Steve impugna SEMPRE Mjolnir a sinistra e lo scudo a destra.
       // Solo l'oggetto lanciato lascia temporaneamente la mano.
       handShield.group.visible = shield.state === 'HAND' || (endgame && shield.isHammer);
       handMjolnir.visible = endgame && (shield.state === 'HAND' || !shield.isHammer);
@@ -2494,7 +2494,7 @@
     }
 
     function spawnMjolnirArc(target) {
-      var sx = player.x + Math.sin(player.rot) * 0.62 + 0.22;
+      var sx = player.x + Math.sin(player.rot) * 0.62 - 0.22;
       var sy = 1.72;
       var sz = player.z + Math.cos(player.rot) * 0.62;
       var ex = target.x, ey = 2.0 + (target.y || 0), ez = target.z;
@@ -2946,12 +2946,12 @@
       var fx = Math.sin(player.rot), fz = Math.cos(player.rot);
       if (player.locked && player.locked.alive) {
         var ldx = player.locked.x - player.x, ldz = player.locked.z - player.z, ld = Math.hypot(ldx, ldz) || 0.01;
-        if (ld <= reach * 1.2 && (ldx * fx + ldz * fz) / ld > -0.45) return player.locked;
+        if (ld <= reach * 1.45 && (ldx * fx + ldz * fz) / ld > -0.75) return player.locked;
       }
       var best = null, bestSc = -999;
       enemies.forEach(function(e) {
         if (!e.alive) return; var dx = e.x - player.x, dz = e.z - player.z, d = Math.hypot(dx, dz) || 0.01;
-        if (d > reach) return; var dot = (dx * fx + dz * fz) / d; if (dot < -0.2) return;
+        if (d > reach + 0.65) return; var dot = (dx * fx + dz * fz) / d; if (dot < -0.55) return;
         var sc = dot * 18 - d * 2.2; if (sc > bestSc) { bestSc = sc; best = e; }
       });
       return best;
@@ -2974,7 +2974,7 @@
       player.comboWindowTimer = 1.18;
       if (special !== 'EX') {
         player.exTarget = null;
-        var t = findBestTarget(6.0); if (t) player.rot = Math.atan2(t.x - player.x, t.z - player.z);
+        var t = findBestTarget(9.0); if (t) player.rot = Math.atan2(t.x - player.x, t.z - player.z);
       }
       showMoveRibbon(move.name, idx, list.length); updateStepBadge(); sfx.whoosh(); spawnSlash(move.id, player.x, player.y, player.z, player.rot);
     }
@@ -3438,15 +3438,15 @@
           armL.rotation.x = -0.7; armL.rotation.z = -0.25; armR.rotation.x = -0.5; armR.rotation.z = 0.2;
           if (m.id === 'jab' || m.id === 'bjab') { capBody.rotation.y = 0.55 * k; armR.rotation.x = -1.65 * k; armL.rotation.x = -1.0; }
           // Mosse Mjolnir: il braccio DESTRO esegue il colpo; lo scudo resta sulla sinistra in guardia.
-          else if (m.id === 'hsweep') { capBody.rotation.y = -0.85 + turn * 1.9; armR.rotation.x = -1.15 - 1.05 * k; armR.rotation.z = 0.28 - 0.9 * snap; armL.rotation.x = -0.9; armL.rotation.z = -0.18; }
-          else if (m.id === 'hspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.25 * snap; legR.rotation.x = -1.5 * snap; armR.rotation.x = -1.0 - 0.8 * snap; armR.rotation.z = 1.25 * snap; armL.rotation.x = -0.95; armL.rotation.z = -0.25; }
-          else if (m.id === 'hupper') { player.y = snap * 0.72; armR.rotation.x = -2.85 * k; armR.rotation.z = 0.22 * k; armL.rotation.x = -0.95; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
-          else if (m.id === 'hsmash') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armR.rotation.x = -2.8 * snap; armR.rotation.z = 0.18 + 0.55 * snap; armL.rotation.x = -0.9; armL.rotation.z = -0.22; }
-          else if (m.id === 'hslam') { player.y = snap * 1.65; armR.rotation.x = p < hp ? -3.0 * Math.min(1, p / (hp * 0.7)) : -3.0 + 2.65 * Math.min(1, (p - hp) * 5); armR.rotation.z = 0.18; armL.rotation.x = -0.95; armL.rotation.z = -0.2; capBody.rotation.x = p < hp ? -0.35 : 0.68 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
-          else if (m.id === 'sweep' || m.id === 'bhook') { capBody.rotation.y = -1.0 + turn * 2.1; armL.rotation.x = -1.45; armL.rotation.z = -0.9 + turn * 1.3; }
+          else if (m.id === 'hsweep') { capBody.rotation.y = -0.85 + turn * 1.9; armL.rotation.x = -1.15 - 1.05 * k; armL.rotation.z = -0.28 + 0.9 * snap; armR.rotation.x = -0.9; armR.rotation.z = 0.18; }
+          else if (m.id === 'hspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.25 * snap; legR.rotation.x = -1.5 * snap; armL.rotation.x = -1.0 - 0.8 * snap; armL.rotation.z = -1.25 * snap; armR.rotation.x = -0.95; armR.rotation.z = 0.25; }
+          else if (m.id === 'hupper') { player.y = snap * 0.72; armL.rotation.x = -2.85 * k; armL.rotation.z = -0.22 * k; armR.rotation.x = -0.95; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
+          else if (m.id === 'hsmash') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armL.rotation.x = -2.8 * snap; armL.rotation.z = -0.18 - 0.55 * snap; armR.rotation.x = -0.9; armR.rotation.z = 0.22; }
+          else if (m.id === 'hslam') { player.y = snap * 1.65; armL.rotation.x = p < hp ? -3.0 * Math.min(1, p / (hp * 0.7)) : -3.0 + 2.65 * Math.min(1, (p - hp) * 5); armL.rotation.z = -0.18; armR.rotation.x = -0.95; armR.rotation.z = 0.2; capBody.rotation.x = p < hp ? -0.35 : 0.68 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
+          else if (m.id === 'sweep' || m.id === 'bhook') { capBody.rotation.y = -1.0 + turn * 2.1; armR.rotation.x = -1.45; armR.rotation.z = 0.9 - turn * 1.3; }
           else if (m.id === 'spin' || m.id === 'bspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.3 * snap; legR.rotation.x = -1.7 * snap; legR.rotation.z = 0.5 * snap; armR.rotation.z = 1.1 * snap; armL.rotation.z = -1.1 * snap; }
-          else if (m.id === 'upper' || m.id === 'bknee') { player.y = snap * 0.72; armL.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
-          else if (m.id === 'drop') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armL.rotation.z = -1.2 * snap; armR.rotation.z = 1.2 * snap; }
+          else if (m.id === 'upper' || m.id === 'bknee') { player.y = snap * 0.72; armR.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
+          else if (m.id === 'drop') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armR.rotation.z = -1.2 * snap; armL.rotation.z = 1.2 * snap; }
           else if (m.id === 'tornado') { capBody.rotation.y = turn * Math.PI * 4; armL.rotation.x = -1.5; armR.rotation.z = 1.3 * snap; }
           else if (m.id === 'slam' || m.id === 'hslam') { player.y = snap * 2.1; armL.rotation.x = armR.rotation.x = p < hp ? -2.9 * Math.min(1, p / (hp * 0.7)) : -2.9 + 2.3 * Math.min(1, (p - hp) * 5); capBody.rotation.x = p < hp ? -0.3 : 0.55 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
           else if (m.id === 'finisher') {
@@ -3469,9 +3469,9 @@
             }
             player.rot = Math.atan2(fdx, fdz);
           } else if (p < hp) {
-            var lt = findSingleMeleeTarget(m.range + 1.5);
+            var lt = findSingleMeleeTarget(m.range + 2.4);
             if (lt) { var lx = lt.x - player.x, lz = lt.z - player.z, ld = Math.hypot(lx, lz);
-              if (ld > 2.0) { var go = Math.min(ld - 2.0, 11 * dt); player.x += lx / ld * go; player.z += lz / ld * go; } }
+              if (ld > 1.65) { var go = Math.min(ld - 1.65, 16 * dt); player.x += lx / ld * go; player.z += lz / ld * go; } }
           }
           var shouldHit = (m.hits === 2) ? ((player.atkHitsDone === 0 && player.atkT >= m.hitAt) || (player.atkHitsDone === 1 && player.atkT >= m.hitAt + 0.16)) : (player.atkHitsDone === 0 && player.atkT >= m.hitAt);
           if (shouldHit) {
@@ -3497,19 +3497,29 @@
               }
               player.exTarget = null;
             } else {
-              var target = findSingleMeleeTarget(m.range);
+              var target = findSingleMeleeTarget(m.range + 0.65);
               if (target) {
+                // Ripristina l'impatto corpo a corpo: il vecchio ramo trovava il bersaglio ma non applicava danno.
+                var isHammerStrike = /^h/.test(m.id);
+                damageEnemy(target, m.dmg, m.post, 'MELEE', m.kb, m.lift);
+                if (isHammerStrike) {
+                  spawnMjolnirArc(target);
+                  spawnSparks(target.x, 1.65 + target.y, target.z, 0x93c5fd, 22);
+                  addRing(target.x, target.z, 0x60a5fa, m.id === 'hslam' || m.id === 'hsmash' ? 4.2 : 2.2, 0.42);
+                  sfx.boom(); flashSpeed();
+                }
+                if (m.id === 'hslam' || m.id === 'hsmash') { shake = Math.max(shake, 0.5); hitstopTimer = Math.max(hitstopTimer, 0.075); }
           if (m.id === 'jab' || m.id === 'bjab') { capBody.rotation.y = 0.55 * k; armR.rotation.x = -1.65 * k; armL.rotation.x = -1.0; }
           // Mosse Mjolnir: il braccio DESTRO esegue il colpo; lo scudo resta sulla sinistra in guardia.
-          else if (m.id === 'hsweep') { capBody.rotation.y = -0.85 + turn * 1.9; armR.rotation.x = -1.15 - 1.05 * k; armR.rotation.z = 0.28 - 0.9 * snap; armL.rotation.x = -0.9; armL.rotation.z = -0.18; }
-          else if (m.id === 'hspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.25 * snap; legR.rotation.x = -1.5 * snap; armR.rotation.x = -1.0 - 0.8 * snap; armR.rotation.z = 1.25 * snap; armL.rotation.x = -0.95; armL.rotation.z = -0.25; }
-          else if (m.id === 'hupper') { player.y = snap * 0.72; armR.rotation.x = -2.85 * k; armR.rotation.z = 0.22 * k; armL.rotation.x = -0.95; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
-          else if (m.id === 'hsmash') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armR.rotation.x = -2.8 * snap; armR.rotation.z = 0.18 + 0.55 * snap; armL.rotation.x = -0.9; armL.rotation.z = -0.22; }
-          else if (m.id === 'hslam') { player.y = snap * 1.65; armR.rotation.x = p < hp ? -3.0 * Math.min(1, p / (hp * 0.7)) : -3.0 + 2.65 * Math.min(1, (p - hp) * 5); armR.rotation.z = 0.18; armL.rotation.x = -0.95; armL.rotation.z = -0.2; capBody.rotation.x = p < hp ? -0.35 : 0.68 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
-          else if (m.id === 'sweep' || m.id === 'bhook') { capBody.rotation.y = -1.0 + turn * 2.1; armL.rotation.x = -1.45; armL.rotation.z = -0.9 + turn * 1.3; }
+          else if (m.id === 'hsweep') { capBody.rotation.y = -0.85 + turn * 1.9; armL.rotation.x = -1.15 - 1.05 * k; armL.rotation.z = -0.28 + 0.9 * snap; armR.rotation.x = -0.9; armR.rotation.z = 0.18; }
+          else if (m.id === 'hspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.25 * snap; legR.rotation.x = -1.5 * snap; armL.rotation.x = -1.0 - 0.8 * snap; armL.rotation.z = -1.25 * snap; armR.rotation.x = -0.95; armR.rotation.z = 0.25; }
+          else if (m.id === 'hupper') { player.y = snap * 0.72; armL.rotation.x = -2.85 * k; armL.rotation.z = -0.22 * k; armR.rotation.x = -0.95; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
+          else if (m.id === 'hsmash') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armL.rotation.x = -2.8 * snap; armL.rotation.z = -0.18 - 0.55 * snap; armR.rotation.x = -0.9; armR.rotation.z = 0.22; }
+          else if (m.id === 'hslam') { player.y = snap * 1.65; armL.rotation.x = p < hp ? -3.0 * Math.min(1, p / (hp * 0.7)) : -3.0 + 2.65 * Math.min(1, (p - hp) * 5); armL.rotation.z = -0.18; armR.rotation.x = -0.95; armR.rotation.z = 0.2; capBody.rotation.x = p < hp ? -0.35 : 0.68 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
+          else if (m.id === 'sweep' || m.id === 'bhook') { capBody.rotation.y = -1.0 + turn * 2.1; armR.rotation.x = -1.45; armR.rotation.z = 0.9 - turn * 1.3; }
           else if (m.id === 'spin' || m.id === 'bspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.3 * snap; legR.rotation.x = -1.7 * snap; legR.rotation.z = 0.5 * snap; armR.rotation.z = 1.1 * snap; armL.rotation.z = -1.1 * snap; }
-          else if (m.id === 'upper' || m.id === 'bknee') { player.y = snap * 0.72; armL.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
-          else if (m.id === 'drop') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armL.rotation.z = -1.2 * snap; armR.rotation.z = 1.2 * snap; }
+          else if (m.id === 'upper' || m.id === 'bknee') { player.y = snap * 0.72; armR.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
+          else if (m.id === 'drop') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armR.rotation.z = -1.2 * snap; armL.rotation.z = 1.2 * snap; }
               }
             }
           }
@@ -3533,9 +3543,9 @@
           if (player.guarding && shield.state === 'HAND') {
             capBody.rotation.x = 0.1; capBody.rotation.y = -0.22; capBody.position.y = -0.07;
             legL.rotation.x = -0.45; legR.rotation.x = 0.4; legL.rotation.z = -0.08; legR.rotation.z = 0.1;
-            armL.rotation.x = -1.35; armL.rotation.z = -0.1; armR.rotation.x = -0.75; armR.rotation.z = 0.35;
+            armR.rotation.x = -1.35; armR.rotation.z = 0.1; armL.rotation.x = -0.75; armL.rotation.z = -0.35;
             // controrotazione: lo scudo resta dritto anche col braccio alzato
-            handShield.group.rotation.set(1.35, 0.1, 0); handShield.group.position.set(0.3, -0.68, -0.05);
+            handShield.group.rotation.set(1.35, -0.1, 0); handShield.group.position.set(-0.3, -0.68, -0.05);
           }
         }
 
@@ -3544,8 +3554,8 @@
         capBody.position.y = prevY + (capBody.position.y - prevY) * bk;
         if (player.catchT > 0 && shield.state === 'HAND') {
           var cPulse = Math.sin((player.catchT / 0.24) * Math.PI);
-          armL.rotation.x += 0.34 * cPulse;
-          armL.rotation.z -= 0.26 * cPulse;
+          armR.rotation.x += 0.34 * cPulse;
+          armR.rotation.z += 0.26 * cPulse;
           capBody.rotation.y += 0.16 * cPulse;
           handShield.group.scale.setScalar(1 + 0.14 * cPulse);
         } else {
