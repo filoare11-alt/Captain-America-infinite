@@ -1591,8 +1591,8 @@
     var keys = {};
 
     var DODGE_COOLDOWN = 3.0;
-    var SHIELD_RETURN_SPEED = 12; // prima era 32 (più basso = più lento)
-    var SHIELD_RETURN_DELAY = 0.30; // breve frenata prima del rientro
+    var SHIELD_RETURN_SPEED = 22; // via di mezzo tra 32 (originale) e 12
+    var SHIELD_RETURN_DELAY = 0.14; // breve rimbalzo prima del rientro
     var player = {
       x: 0, y: 0, z: 5, rot: Math.PI,
       hp: 100, maxHp: 100, rallyHp: 100, stamina: 100, maxStamina: 100, ult: 0,
@@ -1928,6 +1928,41 @@
       if (isBreak) startComboMove('BREAK'); else if (player.counterWin > 0) startComboMove('COUNTER'); else startComboMove(null);
     }
 
+    function shieldSegCircleHit(ax, az, bx, bz, cx, cz, r) {
+      var dx = bx - ax, dz = bz - az;
+      var fx = ax - cx, fz = az - cz;
+      if (fx * fx + fz * fz <= r * r) return 0;
+      var len2 = dx * dx + dz * dz;
+      if (len2 < 1e-8) return -1;
+      var b = 2 * (fx * dx + fz * dz);
+      var c = fx * fx + fz * fz - r * r;
+      var disc = b * b - 4 * len2 * c;
+      if (disc < 0) return -1;
+      var t = (-b - Math.sqrt(disc)) / (2 * len2);
+      return (t >= 0 && t <= 1) ? t : -1;
+    }
+    function shieldSteerAround(sx, sz, dirx, dirz, cx, cz, avoidR, lookAhead) {
+      var t = shieldSegCircleHit(sx, sz, sx + dirx * lookAhead, sz + dirz * lookAhead, cx, cz, avoidR);
+      if (t < 0) return { x: sx, z: sz, dx: dirx, dz: dirz };
+      var ox = sx - cx, oz = sz - cz, od = Math.hypot(ox, oz) || 0.001;
+      if (od < avoidR) {
+        sx = cx + (ox / od) * avoidR;
+        sz = cz + (oz / od) * avoidR;
+        ox = sx - cx; oz = sz - cz; od = avoidR;
+      }
+      var nx = ox / od, nz = oz / od;
+      var tx = -nz, tz = nx;
+      if (tx * dirx + tz * dirz < 0) { tx = -tx; tz = -tz; }
+      var dotIn = dirx * (-nx) + dirz * (-nz);
+      if (dotIn > 0) {
+        var rx = dirx - nx * (dirx * nx + dirz * nz) + tx * 0.55;
+        var rz = dirz - nz * (dirx * nx + dirz * nz) + tz * 0.55;
+        var rl = Math.hypot(rx, rz) || 1;
+        dirx = rx / rl; dirz = rz / rl;
+      }
+      return { x: sx, z: sz, dx: dirx, dz: dirz };
+    }
+
     function throwShield() {
       if (mode !== 'PLAY' || shield.state !== 'HAND') return;
       var t = findBestTarget(28), dx = Math.sin(player.rot), dz = Math.cos(player.rot);
@@ -1939,15 +1974,25 @@
       shield.vx = dx * (isChg ? 35 : 28); shield.vz = dz * (isChg ? 35 : 28);
       shield.maxBounces = maxCap; shield.bouncesLeft = maxCap; shield.bounceCount = 0;
       shield.flightT = 0; shield.returnDelay = 0; shield.banked = false; shield.charged = isChg; shield.empowered = isEmp; shield.hitIds.clear();
-      handShield.group.visible = false; flyShield.group.visible = true; updateStepBadge();
+      flyShield.group.position.set(shield.x, shield.y, shield.z); handShield.group.visible = false; flyShield.group.visible = true; updateStepBadge();
       sfx.clang(isChg ? 3 : 0);
       if (isEmp) spawnPop('POTENZIATO!', '#22d3ee', player.x, 2.7, player.z);
       else if (isChg) spawnPop('CARICA! MAX 4', '#facc15', player.x, 2.7, player.z);
     }
-    function returnShield() {
+    function returnShield(nx, nz) {
       if (shield.state === 'FLYING') {
         shield.state = 'RETURNING';
         shield.returnDelay = SHIELD_RETURN_DELAY;
+        if (typeof nx === 'number' && typeof nz === 'number') {
+          var tx = player.x - shield.x, tz = player.z - shield.z, td = Math.hypot(tx, tz) || 1;
+          var rx = nx * 0.7 + (tx / td) * 0.3, rz = nz * 0.7 + (tz / td) * 0.3;
+          var rl = Math.hypot(rx, rz) || 1;
+          shield.vx = (rx / rl) * 8.0;
+          shield.vz = (rz / rl) * 8.0;
+        } else {
+          shield.vx *= 0.25;
+          shield.vz *= 0.25;
+        }
         sfx.clang(shield.bounceCount);
       }
     }
@@ -2238,69 +2283,155 @@
 
         // Horizontal Boomerang Shield
         if (shield.state === 'FLYING' || shield.state === 'RETURNING') {
+          var sPrevX = shield.x, sPrevZ = shield.z;
           shield.flightT += dt; shield.x += shield.vx * dt; shield.z += shield.vz * dt;
-          flyShield.group.position.set(shield.x, shield.y, shield.z); flyShield.group.rotation.z += dt * (shield.state === 'RETURNING' ? 14 : 26);
           if (shield.state === 'FLYING' && shield.flightT >= 2.4) returnShield();
-          pillars.forEach(function(pl) {
-            var dx = shield.x - pl.x, dz = shield.z - pl.z, d = Math.hypot(dx, dz);
-            if (d < pl.r + 0.58) {
-              var nx = dx / (d || 1), nz = dz / (d || 1); shield.x = pl.x + nx * (pl.r + 0.64); shield.z = pl.z + nz * (pl.r + 0.64);
-              var dot = shield.vx * nx + shield.vz * nz; shield.vx -= 2 * dot * nx; shield.vz -= 2 * dot * nz;
+          if (shield.state === 'FLYING') {
+            var hitPillar = null, bestPT = 2;
+            for (var pli = 0; pli < pillars.length; pli++) {
+              var pl = pillars[pli];
+              var pt = shieldSegCircleHit(sPrevX, sPrevZ, shield.x, shield.z, pl.x, pl.z, pl.r + 0.58);
+              if (pt >= 0 && pt < bestPT) { bestPT = pt; hitPillar = pl; }
+            }
+            if (hitPillar) {
+              var pix = sPrevX + (shield.x - sPrevX) * bestPT, piz = sPrevZ + (shield.z - sPrevZ) * bestPT;
+              var pdx = (bestPT === 0) ? -shield.vx : (pix - hitPillar.x), pdz = (bestPT === 0) ? -shield.vz : (piz - hitPillar.z);
+              var pd = Math.hypot(pdx, pdz);
+              if (pd < 0.001) { pdx = shield.x - hitPillar.x; pdz = shield.z - hitPillar.z; pd = Math.hypot(pdx, pdz) || 1; }
+              var pnx = pdx / pd, pnz = pdz / pd;
+              shield.x = hitPillar.x + pnx * (hitPillar.r + 0.65); shield.z = hitPillar.z + pnz * (hitPillar.r + 0.65);
+              var pdot = shield.vx * pnx + shield.vz * pnz;
+              if (pdot < 0) { shield.vx -= 2 * pdot * pnx; shield.vz -= 2 * pdot * pnz; }
               if (!shield.banked && shield.maxBounces < 4) { shield.maxBounces = 4; shield.bouncesLeft = Math.min(4, shield.bouncesLeft + 1); }
               shield.banked = true; shieldSpamHeat = Math.max(0, shieldSpamHeat - 1.2);
               sfx.clang(shield.bounceCount + 1); spawnPop('SPONDA! +1', '#38bdf8', shield.x, 2.2, shield.z);
-              if (shield.bouncesLeft <= 0) returnShield();
+              if (shield.bouncesLeft <= 0) returnShield(pnx, pnz);
             }
-          });
-          if (shield.state === 'FLYING' && Math.hypot(shield.x, shield.z) >= DECK_R - 0.6) returnShield();
+          }
+          var sRimD = Math.hypot(shield.x, shield.z);
+          if (shield.state === 'FLYING' && sRimD >= DECK_R - 0.6) {
+            shield.x = (shield.x / sRimD) * (DECK_R - 0.6); shield.z = (shield.z / sRimD) * (DECK_R - 0.6);
+            returnShield(-shield.x / (DECK_R - 0.6), -shield.z / (DECK_R - 0.6));
+          }
           if (shield.state === 'FLYING') {
-            enemies.forEach(function(e) {
-              if (!e.alive || shield.hitIds.has(e.id)) return;
-              // Check boss weak-point cores first
-              if (e.isBoss && e.cores) {
-                e.cores.forEach(function(c) {
-                  if (!c.alive) return;
-                  var wx = e.x + c.mesh.position.x, wz = e.z + c.mesh.position.z;
-                  if (Math.hypot(wx - shield.x, wz - shield.z) < 1.1) {
-                    c.alive = false; c.mesh.visible = false; e.sh = 0; e.staggerT = 2.8;
-                    sfx.boom(); spawnPop('NUCLEO ROTTO!', '#22d3ee', wx, 2.4, wz);
-                  }
-                });
-              }
-              if (Math.hypot(e.x - shield.x, e.z - shield.z) < (e.isBoss ? 2.2 : 1.65)) {
-                shield.hitIds.add(e.id);
-                var toSx = shield.x - e.x, toSz = shield.z - e.z, sl = Math.hypot(toSx, toSz) || 1;
-                var isFrontal = (Math.sin(e.rot) * (toSx / sl) + Math.cos(e.rot) * (toSz / sl)) > 0.5;
-                var canBlock = isFrontal && !shield.banked && e.staggerT <= 0 && e.guardBrokenT <= 0 && e.teleT <= 0;
-                var capBlk = (e.type === 'hydra' || e.type === 'sniper') ? 0.48 : 0.78;
-                var blkChance = canBlock ? Math.min(capBlk, (e.shieldBlockChance + Math.floor(shieldSpamHeat) * 0.1) * curDiff().blkMul * (shield.charged ? 0.5 : 1.0)) : 0;
-                if (canBlock && Math.random() < blkChance) {
-                  e.blockAnimT = 0.25; sfx.tink(); spawnPop('BLOCCATO!', '#cbd5e1', e.x, 2.7, e.z); returnShield(); return;
+            var hitE = null, bestET = 2;
+            for (var ei = 0; ei < enemies.length; ei++) {
+              var ec = enemies[ei];
+              if (!ec.alive || shield.hitIds.has(ec.id)) continue;
+              var hitR = ec.isBoss ? 2.2 : 1.65;
+              var et = shieldSegCircleHit(sPrevX, sPrevZ, shield.x, shield.z, ec.x, ec.z, hitR);
+              if (et >= 0 && et < bestET) { bestET = et; hitE = ec; }
+            }
+            // Check boss weak-point cores up to the earliest enemy impact
+            for (var bci = 0; bci < enemies.length; bci++) {
+              var be = enemies[bci];
+              if (!be.alive || !be.isBoss || !be.cores) continue;
+              for (var ci = 0; ci < be.cores.length; ci++) {
+                var core = be.cores[ci];
+                if (!core.alive) continue;
+                var cwx = be.x + core.mesh.position.x, cwz = be.z + core.mesh.position.z;
+                var ct = shieldSegCircleHit(sPrevX, sPrevZ, shield.x, shield.z, cwx, cwz, 1.1);
+                if (ct >= 0 && ct <= bestET) {
+                  core.alive = false; core.mesh.visible = false; be.sh = 0; be.staggerT = 2.8;
+                  sfx.boom(); spawnPop('NUCLEO ROTTO!', '#22d3ee', cwx, 2.4, cwz);
                 }
+              }
+            }
+            if (hitE) {
+              var hix = sPrevX + (shield.x - sPrevX) * bestET, hiz = sPrevZ + (shield.z - sPrevZ) * bestET;
+              var hnx = (bestET === 0) ? -shield.vx : (hix - hitE.x), hnz = (bestET === 0) ? -shield.vz : (hiz - hitE.z);
+              var hnl = Math.hypot(hnx, hnz);
+              if (hnl < 0.001) { hnx = player.x - hitE.x; hnz = player.z - hitE.z; hnl = Math.hypot(hnx, hnz) || 1; }
+              hnx /= hnl; hnz /= hnl;
+              var surfR = hitE.isBoss ? 1.85 : 1.30;
+              shield.x = hitE.x + hnx * surfR; shield.z = hitE.z + hnz * surfR;
+              shield.hitIds.add(hitE.id);
+              var isFrontal = (Math.sin(hitE.rot) * hnx + Math.cos(hitE.rot) * hnz) > 0.5;
+              var canBlock = isFrontal && !shield.banked && hitE.staggerT <= 0 && hitE.guardBrokenT <= 0 && hitE.teleT <= 0;
+              var capBlk = (hitE.type === 'hydra' || hitE.type === 'sniper') ? 0.48 : 0.78;
+              var blkChance = canBlock ? Math.min(capBlk, (hitE.shieldBlockChance + Math.floor(shieldSpamHeat) * 0.1) * curDiff().blkMul * (shield.charged ? 0.5 : 1.0)) : 0;
+              if (canBlock && Math.random() < blkChance) {
+                hitE.blockAnimT = 0.25; sfx.tink(); spawnPop('BLOCCATO!', '#cbd5e1', hitE.x, 2.7, hitE.z);
+                returnShield(hnx, hnz);
+              } else {
                 var decay = BOUNCE_DECAY[Math.min(3, shield.bounceCount)] || 0.52;
                 var base = (shield.banked ? 58 : 42) * (shield.empowered ? 1.25 : 1.0);
-                damageEnemy(e, Math.round(base * decay), shield.banked ? 48 : 30, 'SHIELD', 5.5, 0);
+                damageEnemy(hitE, Math.round(base * decay), shield.banked ? 48 : 30, 'SHIELD', 5.5, 0);
                 shield.bounceCount++; shield.bouncesLeft--; sfx.clang(shield.bounceCount);
-                spawnPop(shield.bounceCount + '/' + shield.maxBounces + (shield.bouncesLeft <= 0 ? ' MAX!' : ' PING!'), shield.bouncesLeft <= 0 ? '#facc15' : '#22d3ee', e.x, 2.5, e.z);
+                spawnPop(shield.bounceCount + '/' + shield.maxBounces + (shield.bouncesLeft <= 0 ? ' MAX!' : ' PING!'), shield.bouncesLeft <= 0 ? '#facc15' : '#22d3ee', hitE.x, 2.5, hitE.z);
                 var nxt = null, bestD = 999;
-                if (shield.bouncesLeft > 0) enemies.forEach(function(o) { if (!o.alive || shield.hitIds.has(o.id)) return; var od = Math.hypot(o.x - shield.x, o.z - shield.z); if (od < 16 && od < bestD) { bestD = od; nxt = o; } });
-                if (nxt && shield.bouncesLeft > 0) { var nd = Math.hypot(nxt.x - shield.x, nxt.z - shield.z) || 1; shield.vx = ((nxt.x - shield.x) / nd) * 29; shield.vz = ((nxt.z - shield.z) / nd) * 29; }
-                else returnShield();
+                if (shield.bouncesLeft > 0) {
+                  for (var oi = 0; oi < enemies.length; oi++) {
+                    var o = enemies[oi];
+                    if (!o.alive || shield.hitIds.has(o.id)) continue;
+                    var od = Math.hypot(o.x - shield.x, o.z - shield.z);
+                    if (od < 16 && od < bestD) { bestD = od; nxt = o; }
+                  }
+                }
+                if (nxt && shield.bouncesLeft > 0) {
+                  var dotBehind = (nxt.x - shield.x) * (-hnx) + (nxt.z - shield.z) * (-hnz);
+                  if (dotBehind > 0) {
+                    var txp = -hnz, tzp = hnx;
+                    var side = ((nxt.x - hitE.x) * txp + (nxt.z - hitE.z) * tzp) >= 0 ? 1 : -1;
+                    shield.x = hitE.x + txp * side * surfR; shield.z = hitE.z + tzp * side * surfR;
+                  }
+                  var nd = Math.hypot(nxt.x - shield.x, nxt.z - shield.z) || 1;
+                  shield.vx = ((nxt.x - shield.x) / nd) * 29; shield.vz = ((nxt.z - shield.z) / nd) * 29;
+                } else {
+                  returnShield(hnx, hnz);
+                }
               }
-            });
+            }
           } else {
             if (shield.returnDelay > 0) {
               shield.returnDelay -= dt;
-              var brake = Math.pow(0.004, dt);
+              var brake = Math.pow(0.015, dt);
               shield.vx *= brake; shield.vz *= brake;
+              for (var rbi = 0; rbi < enemies.length; rbi++) {
+                var re = enemies[rbi]; if (!re.alive) continue;
+                var red = Math.hypot(shield.x - re.x, shield.z - re.z), rmin = re.isBoss ? 1.85 : 1.30;
+                if (red < rmin) {
+                  var renx = (shield.x - re.x) / (red || 1), renz = (shield.z - re.z) / (red || 1);
+                  shield.x = re.x + renx * rmin; shield.z = re.z + renz * rmin;
+                }
+              }
+              for (var rpi = 0; rpi < pillars.length; rpi++) {
+                var rp = pillars[rpi];
+                var rpd = Math.hypot(shield.x - rp.x, shield.z - rp.z), rpmin = rp.r + 0.65;
+                if (rpd < rpmin) {
+                  var rpnx = (shield.x - rp.x) / (rpd || 1), rpnz = (shield.z - rp.z) / (rpd || 1);
+                  shield.x = rp.x + rpnx * rpmin; shield.z = rp.z + rpnz * rpmin;
+                }
+              }
               var sd = Math.hypot(shield.x, shield.z);
               if (sd > DECK_R - 0.6) { shield.x = (shield.x / sd) * (DECK_R - 0.6); shield.z = (shield.z / sd) * (DECK_R - 0.6); }
             } else {
               var rx = player.x - shield.x, rz = player.z - shield.z, rd = Math.hypot(rx, rz) || 1;
-              shield.vx = (rx / rd) * SHIELD_RETURN_SPEED;
-              shield.vz = (rz / rd) * SHIELD_RETURN_SPEED;
-              if (rd < 1.35) { shield.state = 'HAND'; flyShield.group.visible = false; handShield.group.visible = true; updateStepBadge(); }
+              if (rd < Math.max(1.40, SHIELD_RETURN_SPEED * dt + 0.3)) {
+                shield.state = 'HAND'; flyShield.group.visible = false; handShield.group.visible = true; updateStepBadge();
+              } else {
+                var sdx = rx / rd, sdz = rz / rd;
+                if (rd > 2.0) {
+                  var lookA = Math.min(rd - 0.8, 3.0);
+                  for (var sei = 0; sei < enemies.length; sei++) {
+                    var se = enemies[sei]; if (!se.alive) continue;
+                    var est = shieldSteerAround(shield.x, shield.z, sdx, sdz, se.x, se.z, se.isBoss ? 1.85 : 1.30, lookA);
+                    shield.x = est.x; shield.z = est.z; sdx = est.dx; sdz = est.dz;
+                  }
+                  for (var spi = 0; spi < pillars.length; spi++) {
+                    var sp = pillars[spi];
+                    var pst = shieldSteerAround(shield.x, shield.z, sdx, sdz, sp.x, sp.z, sp.r + 0.65, lookA);
+                    shield.x = pst.x; shield.z = pst.z; sdx = pst.dx; sdz = pst.dz;
+                  }
+                }
+                shield.vx = sdx * SHIELD_RETURN_SPEED;
+                shield.vz = sdz * SHIELD_RETURN_SPEED;
+              }
             }
+          }
+          if (shield.state !== 'HAND') {
+            flyShield.group.position.set(shield.x, shield.y, shield.z);
+            flyShield.group.rotation.z += dt * (shield.state === 'RETURNING' ? 20 : 26);
           }
         }
 
