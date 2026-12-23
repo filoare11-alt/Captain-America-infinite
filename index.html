@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-<title>Captain America: Comic Strike 3D — Graphic Novel Edition</title>
+<title>Captain America: The Last Avenger — 3D Edition</title>
 <style>
   :root {
     --ink: #13162b;
@@ -339,6 +339,9 @@
   .obj-tag.done { color: #34d399; }
   .obj-tag.fail { color: #fb7185; }
   #hud-layer.frosted { box-shadow: inset 0 0 46px rgba(56, 189, 248, 0.58); }
+
+  #skin-grid .card-item { min-height: 92px; text-align: left; }
+  #skin-grid .card-item small { line-height: 1.28; white-space: normal; }
 </style>
 </head>
 <body>
@@ -639,11 +642,11 @@
 
     var SKINS = [
       { id: 'classic', name: 'Classico / Eroico', cost: 0, desc: 'Blu cobalto, cremisi e stella 3D', p: 0x0d46a8, s: 0xd9162e, a: 0xf7f8fc, l: 0x6b3b1e, beard: false, sh: [0xd9162e, 0xf7f8fc, 0x0d46a8], spd: 1.0, dmg: 1.0 },
-      { id: 'stealth', name: 'Stealth S.H.I.E.L.D.', cost: 1500, desc: '+8% velocità schivata', p: 0x1e3a5f, s: 0x475569, a: 0xdbeafe, l: 0x1f2937, beard: false, sh: [0x334155, 0xcbd5e1, 0x13162b], spd: 1.08, dmg: 1.0 },
-      { id: 'endgame', name: 'Endgame Tattico', cost: 3000, desc: '+8% danno scudo', p: 0x172554, s: 0x991b1b, a: 0xf1f5f9, l: 0x451a03, beard: false, sh: [0xb91c1c, 0xf1f5f9, 0x172554], spd: 1.0, dmg: 1.08 },
-      { id: 'nomad', name: 'Nomad (Barba)', cost: 4500, desc: '+10% danno corpo a corpo', p: 0x1f2937, s: 0x7f1d1d, a: 0x94a3b8, l: 0x3b2314, beard: true, sh: [0x1f2937, 0x94a3b8, 0x13162b], spd: 1.04, dmg: 1.10 },
-      { id: 'usagent', name: 'U.S. Agent', cost: 6000, desc: '+12% danno totale', p: 0x18181b, s: 0xd9162e, a: 0xf8fafc, l: 0x27272a, beard: false, sh: [0xd9162e, 0xf8fafc, 0x18181b], spd: 1.0, dmg: 1.12 },
-      { id: 'gold', name: 'Vibranio Oro', cost: 9000, desc: 'Ossidiana e oro regale', p: 0x1e293b, s: 0xeab308, a: 0xfef08a, l: 0x78350f, beard: false, sh: [0xeab308, 0xf8fafc, 0x1e293b], spd: 1.06, dmg: 1.15 }
+      { id: 'stealth', name: 'Stealth S.H.I.E.L.D.', cost: 1500, desc: 'Armatura stealth S.H.I.E.L.D. con piastre balistiche • +8% schivata', p: 0x1e3a5f, s: 0x475569, a: 0xdbeafe, l: 0x1f2937, beard: false, sh: [0x334155, 0xcbd5e1, 0x13162b], spd: 1.08, dmg: 1.0 },
+      { id: 'endgame', name: 'Endgame Tattico', cost: 3000, desc: 'Armatura Endgame corazzata e vissuta • Mjolnir alternato allo scudo • +8% danno scudo', p: 0x172554, s: 0x991b1b, a: 0xf1f5f9, l: 0x451a03, beard: false, sh: [0xb91c1c, 0xf1f5f9, 0x172554], spd: 1.0, dmg: 1.08 },
+      { id: 'nomad', name: 'Nomad (Barba)', cost: 4500, desc: 'Barba, mantello in pelle e fibbie da campo • +10% corpo a corpo', p: 0x1f2937, s: 0x7f1d1d, a: 0x94a3b8, l: 0x3b2314, beard: true, sh: [0x1f2937, 0x94a3b8, 0x13162b], spd: 1.04, dmg: 1.10 },
+      { id: 'usagent', name: 'U.S. Agent', cost: 6000, desc: 'Corazza U.S. Agent nera con spallacci e piastre • +12% danno', p: 0x18181b, s: 0xd9162e, a: 0xf8fafc, l: 0x27272a, beard: false, sh: [0xd9162e, 0xf8fafc, 0x18181b], spd: 1.0, dmg: 1.12 },
+      { id: 'gold', name: 'Vibranio Oro', cost: 9000, desc: 'Armatura placcata in vibranio dorato con inserti metallici', p: 0x1e293b, s: 0xeab308, a: 0xfef08a, l: 0x78350f, beard: false, sh: [0xeab308, 0xf8fafc, 0x1e293b], spd: 1.06, dmg: 1.15 }
     ];
 
     var BOSSES = [
@@ -666,6 +669,24 @@
       { id: 'tornado', name: '6/7 • TORNADO DI SCUDO',      dmg: 22, post: 18, range: 4.4, dur: 0.46, hitAt: 0.14, hs: 0.060, step: 0.20, pop: 'STRIKE!',  col: '#f43f5e', kb: 4.2, lift: 1.4, hits: 2, pitch: 290 },
       { id: 'slam',    name: '7/7 • SCHIANTO STELLARE!',    dmg: 58, post: 52, range: 5.2, dur: 0.60, hitAt: 0.36, hs: 0.095, step: 0.38, pop: 'KRAKOOM!', col: '#facc15', kb: 12.0,lift: 4.5, hits: 1, pitch: 95 }
     ];
+    var MJOLNIR_COMBO = [
+      { id: 'hsweep', name: '1/5 • FENDENTE DI MJOLNIR', dmg: 34, post: 25, range: 3.8, dur: 0.30, hitAt: 0.11, hs: 0.065, step: 0.28, pop: 'THUNDER!', col: '#93c5fd', kb: 5.2, lift: 0.8, hits: 1, pitch: 120 },
+      { id: 'hupper', name: '2/5 • MONTANTE DEL TUONO', dmg: 42, post: 32, range: 3.6, dur: 0.36, hitAt: 0.13, hs: 0.075, step: 0.30, pop: 'KRAK!', col: '#bfdbfe', kb: 3.0, lift: 8.5, hits: 1, pitch: 95 },
+      { id: 'hspin', name: '3/5 • TURBINE DI ASGARD', dmg: 30, post: 24, range: 4.5, dur: 0.46, hitAt: 0.15, hs: 0.06, step: 0.22, pop: 'BOOM!', col: '#60a5fa', kb: 6.5, lift: 1.8, hits: 2, pitch: 145 },
+      { id: 'hsmash', name: '4/5 • SCHIANTO CORAZZATO', dmg: 48, post: 42, range: 4.2, dur: 0.43, hitAt: 0.18, hs: 0.085, step: 0.42, pop: 'CRASH!', col: '#dbeafe', kb: 10.5, lift: 2.4, hits: 1, pitch: 75 },
+      { id: 'hslam', name: '5/5 • MARTELLO DEL DIO DEL TUONO!', dmg: 72, post: 60, range: 5.4, dur: 0.64, hitAt: 0.38, hs: 0.11, step: 0.40, pop: 'THUNDERCLAP!', col: '#facc15', kb: 14.0, lift: 5.2, hits: 1, pitch: 55 }
+    ];
+    // Sequenza esclusiva Endgame: alterna tecniche di scudo e martello nello stesso flusso.
+    var ENDGAME_COMBO = [
+      { id: 'sweep', name: '1/7 • DEVIAZIONE DI SCUDO', dmg: 25, post: 20, range: 3.8, dur: 0.28, hitAt: 0.10, hs: 0.052, step: 0.30, pop: 'CLANG!', col: '#f8fafc', kb: 3.8, lift: 0, hits: 1, pitch: 260 },
+      { id: 'hupper', name: '2/7 • MONTANTE DEL TUONO', dmg: 43, post: 34, range: 3.8, dur: 0.36, hitAt: 0.13, hs: 0.075, step: 0.30, pop: 'KRAK!', col: '#bfdbfe', kb: 3.2, lift: 8.5, hits: 1, pitch: 95 },
+      { id: 'spin', name: '3/7 • CALCIO CIRCOLARE', dmg: 29, post: 22, range: 4.0, dur: 0.35, hitAt: 0.14, hs: 0.058, step: 0.28, pop: 'WHAM!', col: '#facc15', kb: 6.2, lift: 1.2, hits: 1, pitch: 210 },
+      { id: 'hspin', name: '4/7 • TURBINE DI ASGARD', dmg: 35, post: 28, range: 4.6, dur: 0.46, hitAt: 0.15, hs: 0.06, step: 0.22, pop: 'BOOM!', col: '#60a5fa', kb: 7.0, lift: 2.0, hits: 2, pitch: 145 },
+      { id: 'drop', name: '5/7 • CALCIO DOPPIO VOLANTE', dmg: 38, post: 32, range: 4.2, dur: 0.42, hitAt: 0.18, hs: 0.072, step: 0.44, pop: 'SMASH!', col: '#22d3ee', kb: 11.0, lift: 2.2, hits: 1, src: 'BREAK', pitch: 155 },
+      { id: 'hsmash', name: '6/7 • SCHIANTO CORAZZATO', dmg: 52, post: 44, range: 4.4, dur: 0.43, hitAt: 0.18, hs: 0.085, step: 0.42, pop: 'CRASH!', col: '#dbeafe', kb: 11.5, lift: 2.8, hits: 1, pitch: 75 },
+      { id: 'hslam', name: '7/7 • TEMPESTA DI MJOLNIR!', dmg: 82, post: 68, range: 5.5, dur: 0.66, hitAt: 0.38, hs: 0.12, step: 0.40, pop: 'THUNDERCLAP!', col: '#facc15', kb: 15.0, lift: 5.5, hits: 1, pitch: 48 }
+    ];
+
     var BARE_COMBO = [
       { id: 'bjab',  name: '1/4 • DIRETTISSIMO',       dmg: 15, post: 10, range: 2.9, dur: 0.21, hitAt: 0.07, hs: 0.032, step: 0.20, pop: 'POW!',   col: '#22d3ee', kb: 1.8, lift: 0,   hits: 1, pitch: 195 },
       { id: 'bhook', name: '2/4 • GANCIO DESTRO',      dmg: 19, post: 14, range: 3.1, dur: 0.25, hitAt: 0.09, hs: 0.044, step: 0.26, pop: 'BAM!',   col: '#fb7185', kb: 3.2, lift: 0,   hits: 1, pitch: 165 },
@@ -1694,6 +1715,45 @@
     var legL = buildCapLeg(-1);
     var legR = buildCapLeg(1);
 
+    // Dettagli 3D specifici: ogni uniforme ha una costruzione riconoscibile.
+    var outfitDetails = {};
+    function outfitGroup(id) { var g = new THREE.Group(); g.name = 'outfit-' + id; capBody.add(g); outfitDetails[id] = g; return g; }
+    function outfitBox(parent, x, y, z, sx, sy, sz, color, metal, rough) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), new THREE.MeshStandardMaterial({ color: color, metalness: metal || 0.25, roughness: rough || 0.55 }));
+      m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m;
+    }
+    function outfitPad(parent, x, y, z, color, scale) {
+      var m = new THREE.Mesh(new THREE.SphereGeometry(0.19 * (scale || 1), 16, 10), new THREE.MeshStandardMaterial({ color: color, metalness: 0.42, roughness: 0.4 }));
+      m.position.set(x, y, z); m.scale.set(1.25, 0.62, 1); m.castShadow = true; parent.add(m); return m;
+    }
+    var stealthGear = outfitGroup('stealth');
+    outfitPad(stealthGear, -0.34, 1.68, 0.01, 0x334155, 1.18); outfitPad(stealthGear, 0.34, 1.68, 0.01, 0x334155, 1.18);
+    outfitBox(stealthGear, -0.22, 1.42, 0.37, 0.15, 0.40, 0.075, 0x263548, 0.65, 0.34);
+    outfitBox(stealthGear, 0.22, 1.42, 0.37, 0.15, 0.40, 0.075, 0x263548, 0.65, 0.34);
+    outfitBox(stealthGear, 0, 1.08, 0.31, 0.46, 0.16, 0.08, 0x64748b, 0.55, 0.42);
+    var endgameGear = outfitGroup('endgame');
+    outfitPad(endgameGear, -0.34, 1.69, 0.02, 0x26364d, 1.28); outfitPad(endgameGear, 0.34, 1.69, 0.02, 0x26364d, 1.28);
+    outfitBox(endgameGear, -0.23, 1.43, 0.37, 0.16, 0.46, 0.08, 0x26364d, 0.72, 0.38);
+    outfitBox(endgameGear, 0.23, 1.43, 0.37, 0.16, 0.46, 0.08, 0x26364d, 0.72, 0.38);
+    outfitBox(endgameGear, 0, 1.13, 0.33, 0.54, 0.18, 0.09, 0x7f1d1d, 0.42, 0.52);
+    outfitBox(endgameGear, -0.25, 1.34, 0.27, 0.09, 0.62, 0.08, 0x94a3b8, 0.7, 0.36);
+    outfitBox(endgameGear, 0.25, 1.34, 0.27, 0.09, 0.62, 0.08, 0x94a3b8, 0.7, 0.36);
+    var nomadGear = outfitGroup('nomad');
+    var capeShape = new THREE.Shape(); capeShape.moveTo(-0.25, 1.78); capeShape.lineTo(0.25, 1.78); capeShape.lineTo(0.38, 0.48); capeShape.quadraticCurveTo(0, 0.30, -0.38, 0.48); capeShape.closePath();
+    var cape = new THREE.Mesh(new THREE.ShapeGeometry(capeShape), new THREE.MeshStandardMaterial({ color: 0x4b2920, roughness: 0.88, side: THREE.DoubleSide }));
+    cape.position.z = -0.39; cape.castShadow = true; nomadGear.add(cape);
+    outfitPad(nomadGear, -0.34, 1.68, 0, 0x4b2920, 1.1); outfitPad(nomadGear, 0.34, 1.68, 0, 0x4b2920, 1.1);
+    var agentGear = outfitGroup('usagent');
+    outfitPad(agentGear, -0.35, 1.69, 0.02, 0x18181b, 1.25); outfitPad(agentGear, 0.35, 1.69, 0.02, 0x18181b, 1.25);
+    outfitBox(agentGear, -0.22, 1.42, 0.37, 0.15, 0.42, 0.08, 0x27272a, 0.78, 0.3);
+    outfitBox(agentGear, 0.22, 1.42, 0.37, 0.15, 0.42, 0.08, 0x27272a, 0.78, 0.3);
+    outfitBox(agentGear, 0, 1.12, 0.32, 0.56, 0.12, 0.08, 0x991b1b, 0.48, 0.4);
+    var goldGear = outfitGroup('gold');
+    outfitPad(goldGear, -0.35, 1.69, 0.02, 0xd4a72c, 1.24); outfitPad(goldGear, 0.35, 1.69, 0.02, 0xd4a72c, 1.24);
+    outfitBox(goldGear, -0.23, 1.42, 0.37, 0.16, 0.42, 0.08, 0x9a741c, 0.88, 0.22);
+    outfitBox(goldGear, 0.23, 1.42, 0.37, 0.16, 0.42, 0.08, 0x9a741c, 0.88, 0.22);
+    outfitBox(goldGear, 0, 1.12, 0.33, 0.56, 0.15, 0.08, 0xfacc15, 0.86, 0.24);
+
     var handShield = buildShield(0.92);
     handShield.group.position.set(-0.16, -0.24, 0.26); handShield.group.rotation.y = -Math.PI * 0.32; armL.add(handShield.group);
     var flyShieldPivot = new THREE.Group();
@@ -1703,6 +1763,28 @@
     var flyShield = buildShield(0.96);
     flyShield.group.rotation.x = Math.PI * 0.5;
     flyShieldPivot.add(flyShield.group);
+
+    function buildMjolnir(scale) {
+      var g = new THREE.Group(), sc = scale || 1;
+      var steel = new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.92, roughness: 0.22 });
+      var darkSteel = new THREE.MeshStandardMaterial({ color: 0x374151, metalness: 0.82, roughness: 0.3 });
+      var leather = new THREE.MeshStandardMaterial({ color: 0x4b2e20, roughness: 0.9 });
+      var head = new THREE.Mesh(new THREE.BoxGeometry(0.42*sc,0.30*sc,0.30*sc),steel); head.castShadow=true; g.add(head);
+      [-0.19,0.19].forEach(function(x){ var cap=new THREE.Mesh(new THREE.BoxGeometry(0.045*sc,0.32*sc,0.32*sc),darkSteel); cap.position.x=x*sc; g.add(cap); });
+      var handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045*sc,0.052*sc,0.48*sc,12),leather); handle.position.y=-0.36*sc; g.add(handle);
+      for(var i=0;i<4;i++){var ring=new THREE.Mesh(new THREE.TorusGeometry(0.048*sc,0.012*sc,6,12),darkSteel);ring.rotation.x=Math.PI/2;ring.position.y=(-0.20-i*0.085)*sc;g.add(ring);}
+      var pommel=new THREE.Mesh(new THREE.SphereGeometry(0.07*sc,12,8),steel);pommel.position.y=-0.62*sc;g.add(pommel);
+      return g;
+    }
+    var nextThrowHammer = false;
+    var handMjolnir = buildMjolnir(0.88); handMjolnir.position.set(-0.20,-0.28,0.28); handMjolnir.rotation.z=-0.28; armL.add(handMjolnir); handMjolnir.visible=false;
+    var flyMjolnir = buildMjolnir(1.12); flyMjolnir.rotation.z=Math.PI*0.5; flyShieldPivot.add(flyMjolnir); flyMjolnir.visible=false;
+    function syncHeldWeapon() {
+      var endgame = curSkinDef && curSkinDef.id === 'endgame';
+      handShield.group.visible = shield.state === 'HAND' && !(endgame && nextThrowHammer);
+      handMjolnir.visible = shield.state === 'HAND' && endgame && nextThrowHammer;
+    }
+
 
     // Scia luminosa dinamica a nastro (preallocata, zero allocazioni per frame)
     var TRAIL_N = 16;
@@ -1794,6 +1876,8 @@
     function applySkin(id) {
       var sk = SKINS.find(function(x) { return x.id === id; }) || SKINS[0];
       curSkinDef = sk; save.skin = sk.id; persist();
+      Object.keys(outfitDetails).forEach(function(k) { outfitDetails[k].visible = (k === sk.id); });
+      nextThrowHammer = false;
       cMats.p.color.setHex(sk.p); cMats.s.color.setHex(sk.s); cMats.a.color.setHex(sk.a); cMats.l.color.setHex(sk.l);
       helmetBackMat.color.setHex(sk.p);
       helmet.visible = !sk.beard; backCowl.visible = !sk.beard; wingL.visible = !sk.beard; wingR.visible = !sk.beard;
@@ -1816,6 +1900,7 @@
         sh.mats.w.color.setHex(sk.sh[1]);
         sh.mats.b.color.setHex(sk.sh[2]);
       });
+      if (typeof shield !== 'undefined') syncHeldWeapon();
     }
     applyTheme(save.theme); applySkin(save.skin);
 
@@ -2281,7 +2366,7 @@
     var shield = {
       state: 'HAND', x: 0, y: 1.45, z: 0, vx: 0, vz: 0,
       bouncesLeft: 3, maxBounces: 3, bounceCount: 0, flightT: 0, curveSign: 1, banked: false, charged: false, empowered: false,
-      bankAngle: 0, prevAng: 0, hitIds: new Set()
+      bankAngle: 0, prevAng: 0, hitIds: new Set(), isHammer: false, lightningT: 0
     };
     var shieldSpamHeat = 0, shieldSpamDecayT = 0, meleeChargeCount = 0, shieldEmpowered = false, shieldCharging = false;
     var shieldHoldTimer = null, atkHoldTimer = null, atkHeldBreak = false;
@@ -2408,7 +2493,9 @@
       return best;
     }
     function updateStepBadge() {
-      var list = shield.state === 'HAND' ? ARMED_COMBO : BARE_COMBO;
+      var list = shield.state === 'HAND'
+        ? ((curSkinDef && curSkinDef.id === 'endgame') ? ENDGAME_COMBO : ARMED_COMBO)
+        : BARE_COMBO;
       var exT = (player.state !== 'attack') ? findFinisherTarget() : null;
       var b = document.getElementById('atk-step-badge');
       if (exT) {
@@ -2624,10 +2711,10 @@
       afterimages.forEach(function(af) { scene.remove(af.mesh); disposeObj(af.mesh); }); afterimages = [];
       threatLayer.innerHTML = '';
       spawnDirector.active = false; spawnDirector.remainingQueue = [];
-      shield.state = 'HAND'; shield.curveSign = 1; shield.bankAngle = 0; shield.prevAng = 0;
+      shield.state = 'HAND'; shield.isHammer = false; shield.curveSign = 1; shield.bankAngle = 0; shield.prevAng = 0;
       player.dodgeCD = 0; player.catchT = 0; player.invulnT = 0; player.slowDebuffT = 0; player.exTarget = null;
       lastExReady = false; waveChallenge = null;
-      flyShieldPivot.visible = false; shieldTrailMesh.visible = false; handShield.group.visible = true;
+      flyShieldPivot.visible = false; flyMjolnir.visible = false; flyShield.group.visible = true; shieldTrailMesh.visible = false; syncHeldWeapon();
       handShield.group.scale.setScalar(1);
       document.getElementById('hud-layer').classList.remove('frosted');
       updateShieldPips();
@@ -2768,7 +2855,7 @@
     }
 
     function startComboMove(special, exTarget) {
-      var list = shield.state === 'HAND' ? ARMED_COMBO : BARE_COMBO;
+      var list = shield.state === 'HAND' ? ((curSkinDef && curSkinDef.id === 'endgame') ? ENDGAME_COMBO : ARMED_COMBO) : BARE_COMBO;
       var move = null, idx = 0;
       if (special === 'EX' && exTarget) {
         player.invulnT = 0.72;
@@ -2836,6 +2923,7 @@
 
     function throwShield() {
       if (mode !== 'PLAY' || shield.state !== 'HAND') return;
+      var isHammer = curSkinDef && curSkinDef.id === 'endgame' && nextThrowHammer;
       var t = findBestTarget(28), dx = Math.sin(player.rot), dz = Math.cos(player.rot);
       if (t) { var tx = t.x - player.x, tz = t.z - player.z, d = Math.hypot(tx, tz) || 1; dx = tx / d; dz = tz / d; player.rot = Math.atan2(dx, dz); }
       var isEmp = shieldEmpowered, isChg = shieldCharging, maxCap = (isEmp || isChg) ? 4 : 3;
@@ -2844,13 +2932,18 @@
       shield.state = 'FLYING'; shield.x = player.x + dx * 1.1; shield.y = 1.45; shield.z = player.z + dz * 1.1;
       shield.vx = dx * (isChg ? 35 : 28); shield.vz = dz * (isChg ? 35 : 28);
       shield.maxBounces = maxCap; shield.bouncesLeft = maxCap; shield.bounceCount = 0;
-      shield.flightT = 0; shield.curveSign = 1; shield.banked = false; shield.charged = isChg; shield.empowered = isEmp; shield.hitIds.clear();
+      shield.flightT = 0; shield.curveSign = 1; shield.banked = false; shield.charged = isChg; shield.empowered = isEmp; shield.hitIds.clear(); shield.isHammer = !!isHammer; shield.lightningT = 0;
       flyShieldPivot.position.set(shield.x, shield.y, shield.z);
       flyShieldPivot.rotation.set(0, Math.atan2(shield.vx, shield.vz), 0);
       shield.prevAng = Math.atan2(shield.vz, shield.vx); shield.bankAngle = 0;
       resetShieldTrail(shield.x, shield.y, shield.z);
-      handShield.group.visible = false; flyShieldPivot.visible = true; updateStepBadge();
-      sfx.clang(isChg ? 3 : 0);
+      handShield.group.visible = false; handMjolnir.visible = false;
+      flyShield.group.visible = true; flyMjolnir.visible = !!isHammer;
+      flyShield.group.visible = !isHammer; flyShieldPivot.visible = true;
+      if (curSkinDef && curSkinDef.id === 'endgame') nextThrowHammer = !nextThrowHammer;
+      updateStepBadge();
+      if (isHammer) { sfx.boom(); spawnPop('MJOLNIR • FULMINE!', '#93c5fd', player.x, 2.7, player.z); flashSpeed(); }
+      else sfx.clang(isChg ? 3 : 0);
       if (isEmp) spawnPop('POTENZIATO!', '#22d3ee', player.x, 2.7, player.z);
       else if (isChg) spawnPop('CARICA! MAX 4', '#facc15', player.x, 2.7, player.z);
     }
@@ -3240,12 +3333,12 @@
           legL.rotation.x = -0.45 * k; legR.rotation.x = 0.4 * k;
           armL.rotation.x = -0.7; armL.rotation.z = -0.25; armR.rotation.x = -0.5; armR.rotation.z = 0.2;
           if (m.id === 'jab' || m.id === 'bjab') { capBody.rotation.y = 0.55 * k; armR.rotation.x = -1.65 * k; armL.rotation.x = -1.0; }
-          else if (m.id === 'sweep' || m.id === 'bhook') { capBody.rotation.y = -1.0 + turn * 2.1; armL.rotation.x = -1.45; armL.rotation.z = -0.9 + turn * 1.3; }
-          else if (m.id === 'spin' || m.id === 'bspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.3 * snap; legR.rotation.x = -1.7 * snap; legR.rotation.z = 0.5 * snap; armR.rotation.z = 1.1 * snap; armL.rotation.z = -1.1 * snap; }
-          else if (m.id === 'upper' || m.id === 'bknee') { player.y = snap * 0.72; armL.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
-          else if (m.id === 'drop') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armL.rotation.z = -1.2 * snap; armR.rotation.z = 1.2 * snap; }
+          else if (m.id === 'sweep' || m.id === 'bhook' || m.id === 'hsweep') { capBody.rotation.y = -1.0 + turn * 2.1; armL.rotation.x = -1.45; armL.rotation.z = -0.9 + turn * 1.3; }
+          else if (m.id === 'spin' || m.id === 'bspin' || m.id === 'hspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.3 * snap; legR.rotation.x = -1.7 * snap; legR.rotation.z = 0.5 * snap; armR.rotation.z = 1.1 * snap; armL.rotation.z = -1.1 * snap; }
+          else if (m.id === 'upper' || m.id === 'bknee' || m.id === 'hupper') { player.y = snap * 0.72; armL.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
+          else if (m.id === 'drop' || m.id === 'hsmash') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armL.rotation.z = -1.2 * snap; armR.rotation.z = 1.2 * snap; }
           else if (m.id === 'tornado') { capBody.rotation.y = turn * Math.PI * 4; armL.rotation.x = -1.5; armR.rotation.z = 1.3 * snap; }
-          else if (m.id === 'slam') { player.y = snap * 2.1; armL.rotation.x = armR.rotation.x = p < hp ? -2.9 * Math.min(1, p / (hp * 0.7)) : -2.9 + 2.3 * Math.min(1, (p - hp) * 5); capBody.rotation.x = p < hp ? -0.3 : 0.55 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
+          else if (m.id === 'slam' || m.id === 'hslam') { player.y = snap * 2.1; armL.rotation.x = armR.rotation.x = p < hp ? -2.9 * Math.min(1, p / (hp * 0.7)) : -2.9 + 2.3 * Math.min(1, (p - hp) * 5); capBody.rotation.x = p < hp ? -0.3 : 0.55 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
           else if (m.id === 'finisher') {
             player.y = snap * 0.9;
             capBody.rotation.y = turn * Math.PI * 2;
@@ -3297,12 +3390,12 @@
               var target = findSingleMeleeTarget(m.range);
               if (target) {
                 damageEnemy(target, m.dmg, m.post, m.src || 'MELEE', m.kb, m.lift);
-                hitstopTimer = m.hs; shake = m.id === 'slam' ? 0.5 : 0.2; sfx.hit(m.pitch, m.id === 'slam');
+                hitstopTimer = m.hs; shake = (m.id === 'slam' || m.id === 'hslam' || m.id === 'hsmash') ? 0.5 : 0.2; sfx.hit(m.pitch, m.id === 'slam' || m.id === 'hslam' || m.id === 'hsmash');
                 spawnPop(m.pop, m.col, target.x, target.y + 2.5, target.z);
               }
             }
           }
-          if (player.atkT >= m.dur) { if (m.id === 'slam' || m.id === 'drop') { spawnSparks(player.x, 0.2, player.z, 0xfff1c1, 16); shake = 0.35; } player.y = 0; player.atkMove = null; player.exTarget = null; player.state = 'idle'; updateStepBadge(); if (player.comboBuffered) startComboMove(null); }
+          if (player.atkT >= m.dur) { if (m.id === 'slam' || m.id === 'drop' || m.id === 'hslam' || m.id === 'hsmash') { spawnSparks(player.x, 0.2, player.z, 0xfff1c1, 16); shake = 0.35; } player.y = 0; player.atkMove = null; player.exTarget = null; player.state = 'idle'; updateStepBadge(); if (player.comboBuffered) startComboMove(null); }
         } else if (player.state === 'dodge') {
           player.dodgeT -= dt; var dSpd = 15 * (curSkinDef.spd || 1.0);
           player.x += player.dodgeDirX * dSpd * dt; player.z += player.dodgeDirZ * dSpd * dt;
@@ -3369,6 +3462,7 @@
         if (shield.state === 'FLYING' || shield.state === 'RETURNING') {
           var sPrevX = shield.x, sPrevZ = shield.z;
           shield.flightT += dt; shield.x += shield.vx * dt; shield.z += shield.vz * dt;
+          if (shield.isHammer) { shield.lightningT -= dt; if (shield.lightningT <= 0) { shield.lightningT = 0.075; spawnSparks(shield.x, shield.y + (Math.random() - 0.5) * 0.35, shield.z, 0x60a5fa, 5); } }
           if (shield.state === 'FLYING' && shield.flightT >= 2.4) returnShield();
           if (shield.state === 'FLYING') {
             var hitPillar = null, bestPT = 2;
@@ -3416,8 +3510,9 @@
                 var ct = shieldSegCircleHit(sPrevX, sPrevZ, shield.x, shield.z, cwx, cwz, 1.1);
                 if (ct >= 0 && ct < bestET) {
                   core.alive = false; core.mesh.visible = false; be.sh = 0; be.staggerT = 2.8;
-                  spawnSparks(cwx, 2.0, cwz, 0x22d3ee, 12);
-                  sfx.boom(); spawnPop('NUCLEO ROTTO!', '#22d3ee', cwx, 2.4, cwz);
+                  spawnSparks(cwx, 2.0, cwz, shield.isHammer ? 0x60a5fa : 0x22d3ee, shield.isHammer ? 22 : 12);
+                  if (shield.isHammer) { addRing(cwx, cwz, 0x60a5fa, 3.2, 0.55); flashSpeed(); }
+                  sfx.boom(); spawnPop(shield.isHammer ? 'NUCLEO FRANTUMATO!' : 'NUCLEO ROTTO!', shield.isHammer ? '#93c5fd' : '#22d3ee', cwx, 2.4, cwz);
                 }
               }
             }
@@ -3442,8 +3537,15 @@
               } else {
                 var decay = BOUNCE_DECAY[Math.min(3, shield.bounceCount)] || 0.52;
                 var base = (shield.banked ? 58 : 42) * (shield.empowered ? 1.25 : 1.0);
-                damageEnemy(hitE, Math.round(base * decay), shield.banked ? 48 : 30, 'SHIELD', 5.5, 0);
-                shield.bounceCount++; shield.bouncesLeft--; waveChallengeEvent('multi', shield.bounceCount); sfx.clang(shield.bounceCount);
+                var directDamage = Math.round(base * decay * (shield.isHammer ? 1.38 : 1));
+                damageEnemy(hitE, directDamage, shield.banked ? 48 : 30, 'SHIELD', shield.isHammer ? 8.5 : 5.5, shield.isHammer ? 1.2 : 0);
+                if (shield.isHammer) {
+                  // Impatto elettrico ad area: danno secondario ridotto ai nemici vicini.
+                  spawnSparks(hitE.x, 0.18, hitE.z, 0x60a5fa, 18); addRing(hitE.x, hitE.z, 0x60a5fa, 2.8, 0.48);
+                  flashSpeed(); sfx.boom(); spawnPop('ONDA DEL TUONO!', '#93c5fd', hitE.x, 3.0, hitE.z);
+                  for (var hi = 0; hi < enemies.length; hi++) { var near = enemies[hi]; if (near.alive && near.id !== hitE.id && Math.hypot(near.x-hitE.x, near.z-hitE.z) < 3.25) damageEnemy(near, 17, 16, 'SHIELD', 3.0, 0.35); }
+                }
+                shield.bounceCount++; shield.bouncesLeft--; waveChallengeEvent('multi', shield.bounceCount); if (!shield.isHammer) sfx.clang(shield.bounceCount);
                 spawnPop(shield.bounceCount + '/' + shield.maxBounces + (shield.bouncesLeft <= 0 ? ' MAX!' : ' PING!'), shield.bouncesLeft <= 0 ? '#facc15' : '#22d3ee', hitE.x, 2.5, hitE.z);
                 var nxt = null, bestD = 999;
                 if (shield.bouncesLeft > 0) {
@@ -3471,10 +3573,9 @@
           } else {
             var rx = player.x - shield.x, rz = player.z - shield.z, rd = Math.hypot(rx, rz) || 1;
             if (rd < Math.max(1.45, SHIELD_RETURN_SPEED * dt + 0.35)) {
-              shield.state = 'HAND';
-              flyShieldPivot.visible = false;
-              shieldTrailMesh.visible = false;
-              handShield.group.visible = true;
+              shield.state = 'HAND'; shield.isHammer = false;
+              flyShieldPivot.visible = false; flyMjolnir.visible = false; flyShield.group.visible = true;
+              shieldTrailMesh.visible = false; syncHeldWeapon();
               player.catchT = 0.24;
               capRoot.updateMatrixWorld(true);
               handShield.group.getWorldPosition(tmpV);
