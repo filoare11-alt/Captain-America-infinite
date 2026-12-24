@@ -2906,7 +2906,10 @@
         if (mv0) spawnSparks(e.x, 1.3, e.z, 0xfff1c1, 7);
       }
       if (e.alive && player.state === 'attack') {
-        hitstopTimer = Math.max(hitstopTimer, dmg >= 40 ? 0.11 : 0.065); shake = Math.max(shake, dmg >= 40 ? 0.4 : 0.18);
+        var impactMove = player.atkMove ? player.atkMove.id : '';
+        var heavyImpact = dmg >= 40 || /slam|drop|hslam|hsmash|upper|hupper|bspin/.test(impactMove);
+        hitstopTimer = Math.max(hitstopTimer, heavyImpact ? 0.13 : 0.075);
+        shake = Math.max(shake, heavyImpact ? 0.48 : 0.23);
         e.recoil = performance.now(); flashEnemy(e); hitSound(src);
       }
       if (e.alive && src === 'SHIELD') hitSound(src);
@@ -2928,7 +2931,13 @@
       }
       e.hp -= fd;
       if (src !== 'EX') e.posture = Math.min(e.maxPosture, e.posture + post);
-      e.hitReactT = e.isBoss ? 0.14 : 0.24;
+      // Reazione fisica differenziata: jab al busto, gancio laterale, montante e colpo pesante.
+      var moveId = player.state === 'attack' && player.atkMove ? player.atkMove.id : '';
+      e.hitReactStyle = /upper|bknee|hupper/.test(moveId) ? 3 : (/slam|drop|hslam|hsmash/.test(moveId) ? 4 : (/sweep|hook|bhook|spin|bspin|tornado|hsweep/.test(moveId) ? 2 : 1));
+      var sideCross = (Math.sin(player.rot) * (e.z - player.z)) - (Math.cos(player.rot) * (e.x - player.x));
+      e.hitReactSide = sideCross >= 0 ? 1 : -1;
+      e.hitReactDur = e.isBoss ? 0.2 : (e.hitReactStyle === 4 ? 0.42 : e.hitReactStyle === 3 ? 0.36 : e.hitReactStyle === 2 ? 0.32 : 0.28);
+      e.hitReactT = e.hitReactDur;
       if (kb) { var d = Math.hypot(e.x - player.x, e.z - player.z) || 1; e.vx += ((e.x - player.x) / d) * kb; e.vz += ((e.z - player.z) / d) * kb; }
       if (lift && !e.isBoss) e.vy = Math.max(e.vy, lift);
       addCombo(fd, fd >= 35); spawnDmg(fd, e.x, 2.3 + e.y, e.z, fd >= 35 ? 'crit' : '');
@@ -3014,20 +3023,17 @@
     }
     function findSingleMeleeTarget(reach) {
       var best = null, bestScore = Infinity;
-      var maxReach = Math.max(5.8, (reach || 0) + 2.8);
-      // Prefer the locked target, but never let a stale/out-of-range lock block nearby enemies.
-      if (player.locked && player.locked.alive) {
-        var ldx = player.locked.x - player.x, ldz = player.locked.z - player.z;
-        var ld = Math.hypot(ldx, ldz);
-        if (ld <= maxReach) return player.locked;
-      }
+      // Il bersaglio di un attacco deve essere vicino e ragionevolmente davanti:
+      // niente agganci magnetici a nemici alle spalle o dall'altra parte dell'arena.
+      var maxReach = Math.min(5.2, Math.max(3.8, (reach || 0) + 1.35));
+      var fx = Math.sin(player.rot), fz = Math.cos(player.rot);
       enemies.forEach(function(e) {
         if (!e.alive) return;
         var dx = e.x - player.x, dz = e.z - player.z, d = Math.hypot(dx, dz);
         if (d > maxReach) return;
-        // Distance is primary; a small front-facing preference avoids attacks missing targets at the side.
-        var dot = d > 0.001 ? (dx * Math.sin(player.rot) + dz * Math.cos(player.rot)) / d : 1;
-        var score = d - Math.max(-0.25, dot) * 0.45;
+        var dot = d > 0.001 ? (dx * fx + dz * fz) / d : 1;
+        if (dot < -0.05) return;
+        var score = d - dot * 0.28 + (player.locked === e ? -0.18 : 0);
         if (score < bestScore) { bestScore = score; best = e; }
       });
       return best;
@@ -3048,10 +3054,13 @@
       else if (special === 'COUNTER') { player.counterWin = 0; move = { id: 'sweep', name: 'CONTRATTACCO VIBRANIO!', dmg: 52, post: 46, range: 4.5, dur: 0.32, hitAt: 0.10, hs: 0.085, step: 0.36, pop: 'PARRY!', col: '#22d3ee', kb: 9.0, lift: 2.0, hits: 1, src: 'MELEE', pitch: 310 }; idx = list.length - 1; }
       else { idx = player.comboIndex % list.length; move = list[idx]; player.comboIndex = (player.comboIndex + 1) % list.length; }
       player.state = 'attack'; player.atkMove = move; player.atkT = 0; player.atkHitsDone = 0; player.comboBuffered = false;
-      player.comboWindowTimer = 1.18;
+      player.comboWindowTimer = 1.32;
       if (special !== 'EX') {
         player.exTarget = null;
-        var t = findSingleMeleeTarget(7.0) || findBestTarget(7.0); if (t && Math.hypot(t.x - player.x, t.z - player.z) <= 7.5) { player.locked = t; player.rot = Math.atan2(t.x - player.x, t.z - player.z); }
+        // Mantieni il lock utile, ma non ruotare istantaneamente il personaggio:
+        // la direzione scelta dal giocatore determina davvero dove parte il colpo.
+        var t = findSingleMeleeTarget(4.0);
+        if (t) player.locked = t;
       }
       showMoveRibbon(move.name, idx, list.length); updateStepBadge(); sfx.whoosh(); spawnSlash(move.id, player.x, player.y, player.z, player.rot);
     }
@@ -3060,15 +3069,12 @@
       if (mode !== 'PLAY') return;
       if (performance.now() < rhythm.lock) return;
       if (player.state === 'attack') {
+        // Il tocco durante un attacco viene messo in coda: non interrompe la mossa
+        // e non punisce chi preme qualche istante prima della finestra perfetta.
         var am = player.atkMove;
-        if (am && player.atkT < am.hitAt * 0.85) {
-          rhythm.early = true; rhythm.next = false; player.comboBuffered = false; player.comboIndex = 0;
-          rhythm.lock = performance.now() + (am.dur - player.atkT) * 1000 + 700;
-          spawnPop('SBILANCIATO!', '#f87171', player.x, 2.8, player.z); return;
-        }
-        if (am && !player.comboBuffered) { if (player.atkT < am.hitAt * 0.85) rhythm.early = true; else if (!rhythm.early && player.atkT <= am.hitAt + 0.2) rhythm.next = true; }
-        else if (am && player.atkT < am.hitAt) { rhythm.early = true; rhythm.next = false; }
-        player.comboBuffered = true; return;
+        if (am && player.atkT >= am.hitAt * 0.78 && player.atkT <= am.hitAt + 0.28) rhythm.next = true;
+        player.comboBuffered = true;
+        return;
       }
       if (!isBreak) {
         var exT = findFinisherTarget();
@@ -3170,11 +3176,11 @@
       if (Math.abs(crossP) < 1e-3) crossP = shield.vx * (-shield.z) - shield.vz * (-shield.x);
       shield.curveSign = crossP >= 0 ? 1 : -1;
     }
-    function guardDown() { if (mode !== 'PLAY') return; if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.15); } player.guarding = true; player.state = 'guard'; player.parryWin = performance.now() - rhythm.guarded > 900 ? curDiff().parry : 0; rhythm.guarded = performance.now(); document.getElementById('btn-guard').classList.add('holding'); }
+    function guardDown() { if (mode !== 'PLAY') return; if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.32); } player.guarding = true; player.state = 'guard'; player.parryWin = performance.now() - rhythm.guarded > 900 ? curDiff().parry : 0; rhythm.guarded = performance.now(); document.getElementById('btn-guard').classList.add('holding'); }
     function guardUp() { player.guarding = false; if (player.state === 'guard') player.state = 'idle'; document.getElementById('btn-guard').classList.remove('holding'); }
     function triggerDodge() {
       if (mode !== 'PLAY' || player.state === 'dodge' || player.dodgeCD > 0) return;
-      if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.15); }
+      if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.32); }
       player.state = 'dodge'; player.dodgeT = 0.30; player.dodgeCD = DODGE_COOLDOWN;
       var mv = getMoveVec();
       player.dodgeDirX = mv.len > 0.1 ? mv.x : Math.sin(player.rot);
@@ -4228,9 +4234,29 @@
           else if (m.id === 'hupper') { player.y = snap * 0.72; armR.rotation.x = -2.85 * k; armR.rotation.z = -0.22 * k; armL.rotation.x = -0.95; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
           else if (m.id === 'hsmash') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armR.rotation.x = -2.8 * snap; armR.rotation.z = -0.18 - 0.55 * snap; armL.rotation.x = -0.9; armL.rotation.z = 0.22; }
           else if (m.id === 'hslam') { player.y = snap * 1.65; armR.rotation.x = p < hp ? -3.0 * Math.min(1, p / (hp * 0.7)) : -3.0 + 2.65 * Math.min(1, (p - hp) * 5); armR.rotation.z = -0.18; armL.rotation.x = -0.95; armL.rotation.z = 0.2; capBody.rotation.x = p < hp ? -0.35 : 0.68 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
-          else if (m.id === 'sweep' || m.id === 'bhook') { capBody.rotation.y = -1.0 + turn * 2.1; armL.rotation.x = -1.45; armL.rotation.z = -0.9 + turn * 1.3; }
+          else if (m.id === 'sweep') { capBody.rotation.y = -1.0 + turn * 2.1; capBody.rotation.z = -0.12 * snap; armL.rotation.x = -1.45; armL.rotation.z = -0.9 + turn * 1.3; armR.rotation.x = -0.85; }
+          else if (m.id === 'bhook') {
+            // Gancio sinistro: caricamento laterale, rotazione del bacino e arco del gomito.
+            var hook = p < hp ? -1 + 0.35 * (p / hp) : Math.min(1, (p - hp) / Math.max(0.01, 0.3));
+            capBody.rotation.y = 0.9 - 1.75 * hook;
+            capBody.rotation.z = -0.18 * snap;
+            armL.rotation.x = -0.65 - 0.95 * k; armL.rotation.z = -0.95 + 0.72 * snap;
+            armL.userData.fore.rotation.x = -1.85 + 1.15 * snap;
+            armR.rotation.x = -0.9; armR.rotation.z = 0.22;
+            legL.rotation.x = -0.48 * k; legR.rotation.x = 0.52 * k;
+          }
           else if (m.id === 'spin' || m.id === 'bspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.3 * snap; legR.rotation.x = -1.7 * snap; legR.rotation.z = 0.5 * snap; armR.rotation.z = 1.1 * snap; armL.rotation.z = -1.1 * snap; }
-          else if (m.id === 'upper' || m.id === 'bknee') { player.y = snap * 0.72; armR.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
+          else if (m.id === 'bknee') {
+            // Ginocchiata: raccolta del ginocchio, busto in avanti e braccia che tirano il bersaglio.
+            var kneeLoad = p < hp ? Math.min(1, p / Math.max(0.01, hp * 0.62)) : Math.max(0, 1 - (p - hp) / Math.max(0.01, 1 - hp));
+            player.y = snap * 0.42;
+            capBody.rotation.x = -0.38 * kneeLoad; capBody.rotation.y = -0.22 * k;
+            legR.rotation.x = -2.05 * kneeLoad; legR.userData.knee.rotation.x = 1.85 * kneeLoad;
+            legL.rotation.x = 0.42 * kneeLoad; legL.userData.knee.rotation.x = 0.25 * kneeLoad;
+            armL.rotation.x = -1.35 * kneeLoad; armR.rotation.x = -1.2 * kneeLoad;
+            armL.userData.fore.rotation.x = -1.9; armR.userData.fore.rotation.x = -1.9;
+          }
+          else if (m.id === 'upper') { player.y = snap * 0.72; armR.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
           else if (m.id === 'drop') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armR.rotation.z = -1.2 * snap; armL.rotation.z = 1.2 * snap; }
           else if (m.id === 'tornado') { capBody.rotation.y = turn * Math.PI * 4; armL.rotation.x = -1.5; armR.rotation.z = 1.3 * snap; }
           else if (m.id === 'slam') { player.y = snap * 2.1; armL.rotation.x = armR.rotation.x = p < hp ? -2.9 * Math.min(1, p / (hp * 0.7)) : -2.9 + 2.3 * Math.min(1, (p - hp) * 5); capBody.rotation.x = p < hp ? -0.3 : 0.55 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
@@ -4254,9 +4280,12 @@
             }
             player.rot = Math.atan2(fdx, fdz);
           } else if (p < hp) {
-            var lt = findSingleMeleeTarget(7.0);
+            var lt = findSingleMeleeTarget(Math.min(4.2, (m.range || 3.5) + 0.4));
             if (lt) { var lx = lt.x - player.x, lz = lt.z - player.z, ld = Math.hypot(lx, lz);
-              var near = lt.isBoss ? 1.7 : 1.15; if (ld > near) { var go = Math.min(ld - near, 24 * dt); player.x += lx / ld * go; player.z += lz / ld * go; player.rot = Math.atan2(lx, lz); player.locked = lt; } }
+              var near = lt.isBoss ? 1.8 : 1.25;
+              // Piccolo passo d'ingresso, non un aggancio automatico da molti metri.
+              if (ld > near && ld < (m.range || 3.5) + 0.8) { var go = Math.min(ld - near, 7.5 * dt); player.x += lx / ld * go; player.z += lz / ld * go; player.rot = Math.atan2(lx, lz); player.locked = lt; }
+            }
           }
           var shouldHit = (m.hits === 2) ? ((player.atkHitsDone === 0 && player.atkT >= m.hitAt) || (player.atkHitsDone === 1 && player.atkT >= m.hitAt + 0.16)) : (player.atkHitsDone === 0 && player.atkT >= m.hitAt);
           if (shouldHit) {
@@ -4284,15 +4313,26 @@
             } else {
               var isHammerStrike = /^h/.test(m.id);
               // Il colpo aggancia il nemico vivo più vicino: non dipende da un lock o da un cono frontale stretto.
-              var target = null, nearestD = Math.max(9.0, (m.range || 3.5) + 4.5);
+              var target = null, nearestD = (m.range || 3.5) + 0.35;
+              var fx = Math.sin(player.rot), fz = Math.cos(player.rot);
               enemies.forEach(function(candidate) {
                 if (!candidate.alive) return;
-                var cd = Math.hypot(candidate.x - player.x, candidate.z - player.z);
-                if (cd < nearestD) { nearestD = cd; target = candidate; }
+                var tx = candidate.x - player.x, tz = candidate.z - player.z;
+                var cd = Math.hypot(tx, tz) || 0.001;
+                var facing = (tx * fx + tz * fz) / cd;
+                // Cono d'impatto più leggibile: il bersaglio deve trovarsi davanti
+                // e dentro la portata effettiva del colpo, prima di applicare danno.
+                var bodyReach = nearestD + (candidate.isBoss ? 0.25 : 0.12);
+                if (cd <= bodyReach && facing > 0.34 && cd < nearestD) { nearestD = cd; target = candidate; }
               });
               if (target) {
                 player.rot = Math.atan2(target.x - player.x, target.z - player.z);
                 damageEnemy(target, isHammerStrike ? Math.round(m.dmg * 1.35) : m.dmg, m.post, isHammerStrike ? 'HAMMER' : (m.src || 'MELEE'), m.kb, m.lift);
+              } else {
+                spawnPop('MANCATO!', '#cbd5e1', player.x, 2.45, player.z);
+                sfx.whoosh();
+              }
+              if (target) {
                 if (isHammerStrike) {
                   spawnMjolnirArc(target);
                   spawnSparks(target.x, 1.65 + target.y, target.z, 0x93c5fd, 28);
@@ -4308,9 +4348,29 @@
           else if (m.id === 'hupper') { player.y = snap * 0.72; armR.rotation.x = -2.85 * k; armR.rotation.z = -0.22 * k; armL.rotation.x = -0.95; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
           else if (m.id === 'hsmash') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armR.rotation.x = -2.8 * snap; armR.rotation.z = -0.18 - 0.55 * snap; armL.rotation.x = -0.9; armL.rotation.z = 0.22; }
           else if (m.id === 'hslam') { player.y = snap * 1.65; armR.rotation.x = p < hp ? -3.0 * Math.min(1, p / (hp * 0.7)) : -3.0 + 2.65 * Math.min(1, (p - hp) * 5); armR.rotation.z = -0.18; armL.rotation.x = -0.95; armL.rotation.z = 0.2; capBody.rotation.x = p < hp ? -0.35 : 0.68 * k; legL.rotation.x = -0.9 * snap; legR.rotation.x = 0.5 * snap; }
-          else if (m.id === 'sweep' || m.id === 'bhook') { capBody.rotation.y = -1.0 + turn * 2.1; armL.rotation.x = -1.45; armL.rotation.z = -0.9 + turn * 1.3; }
+          else if (m.id === 'sweep') { capBody.rotation.y = -1.0 + turn * 2.1; capBody.rotation.z = -0.12 * snap; armL.rotation.x = -1.45; armL.rotation.z = -0.9 + turn * 1.3; armR.rotation.x = -0.85; }
+          else if (m.id === 'bhook') {
+            // Gancio sinistro: caricamento laterale, rotazione del bacino e arco del gomito.
+            var hook = p < hp ? -1 + 0.35 * (p / hp) : Math.min(1, (p - hp) / Math.max(0.01, 0.3));
+            capBody.rotation.y = 0.9 - 1.75 * hook;
+            capBody.rotation.z = -0.18 * snap;
+            armL.rotation.x = -0.65 - 0.95 * k; armL.rotation.z = -0.95 + 0.72 * snap;
+            armL.userData.fore.rotation.x = -1.85 + 1.15 * snap;
+            armR.rotation.x = -0.9; armR.rotation.z = 0.22;
+            legL.rotation.x = -0.48 * k; legR.rotation.x = 0.52 * k;
+          }
           else if (m.id === 'spin' || m.id === 'bspin') { capBody.rotation.y = turn * Math.PI * 2; capBody.rotation.x = -0.3 * snap; legR.rotation.x = -1.7 * snap; legR.rotation.z = 0.5 * snap; armR.rotation.z = 1.1 * snap; armL.rotation.z = -1.1 * snap; }
-          else if (m.id === 'upper' || m.id === 'bknee') { player.y = snap * 0.72; armR.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
+          else if (m.id === 'bknee') {
+            // Ginocchiata: raccolta del ginocchio, busto in avanti e braccia che tirano il bersaglio.
+            var kneeLoad = p < hp ? Math.min(1, p / Math.max(0.01, hp * 0.62)) : Math.max(0, 1 - (p - hp) / Math.max(0.01, 1 - hp));
+            player.y = snap * 0.42;
+            capBody.rotation.x = -0.38 * kneeLoad; capBody.rotation.y = -0.22 * k;
+            legR.rotation.x = -2.05 * kneeLoad; legR.userData.knee.rotation.x = 1.85 * kneeLoad;
+            legL.rotation.x = 0.42 * kneeLoad; legL.userData.knee.rotation.x = 0.25 * kneeLoad;
+            armL.rotation.x = -1.35 * kneeLoad; armR.rotation.x = -1.2 * kneeLoad;
+            armL.userData.fore.rotation.x = -1.9; armR.userData.fore.rotation.x = -1.9;
+          }
+          else if (m.id === 'upper') { player.y = snap * 0.72; armR.rotation.x = -2.7 * k; legR.rotation.x = -1.3 * snap; capBody.rotation.x = -0.25 * k; }
           else if (m.id === 'drop') { player.y = snap * 1.1; legL.rotation.x = -1.55 * snap; legR.rotation.x = -1.4 * snap; capBody.rotation.x = -0.75 * snap; armR.rotation.z = -1.2 * snap; armL.rotation.z = 1.2 * snap; }
               }
             }
@@ -4833,7 +4893,13 @@ e.anim.spinParts.forEach(function(sp) { sp.m.rotation[sp.axis] += dt * sp.spd; }
           e.mesh.rotation.order = 'YXZ';
           var hr = Math.max(0, e.hitReactT || 0) / (e.isBoss ? 0.14 : 0.24);
           var bkB = e.blockAnimT > 0 ? 0.06 : 0;
-          e.mesh.rotation.x = -0.38 * hr;
+          var reactDur = Math.max(0.01, e.hitReactDur || (e.isBoss ? 0.14 : 0.24));
+          var react = Math.max(0, Math.min(1, (e.hitReactT || 0) / reactDur));
+          var reactEase = Math.sin(react * Math.PI * 0.5);
+          var reactStyle = e.hitReactStyle || 1;
+          // Il corpo non si limita più a gonfiarsi: cede, ruota e recupera in base al colpo ricevuto.
+          e.mesh.rotation.x = -(reactStyle === 4 ? 0.62 : reactStyle === 3 ? 0.48 : 0.34) * reactEase;
+          e.mesh.rotation.z = (e.hitReactSide || 1) * (reactStyle === 2 ? 0.42 : reactStyle === 4 ? 0.2 : 0.12) * reactEase;
           e.mesh.scale.set(1 + 0.08 * hr + bkB, 1 - 0.06 * hr - bkB, 1 + 0.08 * hr + bkB);
           var sp = project(e.x, e.y + (e.isBoss ? 4.4 : 2.9), e.z);
           if (sp && e.hudEl) {
