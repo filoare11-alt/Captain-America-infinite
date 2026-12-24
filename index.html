@@ -1281,6 +1281,8 @@
       ships.forEach(function(o) { var u = o.userData, a = t * u.spd + u.ph;
         o.position.set(Math.cos(a) * u.r, u.y, Math.sin(a) * u.r); o.rotation.y = -a + (u.spd < 0 ? Math.PI : 0); });
       embers.position.y = (t * 0.5) % 3; embers.rotation.y = t * 0.03;
+      // Combat animation overlay: applied AFTER the base game updates its generic poses.
+      if (typeof combatPoseHook === 'function') combatPoseHook();
       if (!post3) { renderer.render(scene, camera); return; }
       var P = post3; renderer.getDrawingBufferSize(P.size);
       if (P.w !== P.size.x || P.h !== P.size.y) {
@@ -3853,7 +3855,7 @@
     // Pugni e calci veri: carica, distensione completa, rientro
     function strikePose() {
       var m = player.atkMove; if (mode !== 'PLAY' || player.state !== 'attack' || !m) return;
-      var kick = /^(spin|bspin|bknee|drop)$/.test(m.id), punch = /^(jab|bjab|bhook|upper)$/.test(m.id);
+      var kick = /^(spin|bspin|bknee|drop)$/.test(m.id), punch = /^(jab|bjab|bhook|upper|hupper)$/.test(m.id);
       if (!kick && !punch) return;
       var p = Math.min(1, player.atkT / m.dur), hp = Math.max(0.2, Math.min(0.7, m.hitAt / m.dur)), load, ext;
       if (p < hp * 0.6) { load = p / (hp * 0.6); ext = 0; }
@@ -3863,16 +3865,17 @@
       function set(obj, chamber, hit) { var t = chamber + (hit - chamber) * ext; obj.rotation.x += (t - obj.rotation.x) * load; }
       var fa = armR.userData.fore, fo = armL.userData.fore;
       if (punch) {
-        var up = m.id === 'upper', left = m.id === 'bhook';
+        var up = m.id === 'upper' || m.id === 'hupper', left = m.id === 'bhook';
         var arm = left ? armL : armR, fore = left ? fo : fa, other = left ? armR : armL, oFore = left ? fa : fo;
-        set(arm, 0.95, up ? -2.3 : -1.32); set(fore, -2.3, up ? -0.7 : 0);
+        set(arm, left ? 0.75 : 0.95, up ? -2.55 : (left ? -1.55 : -1.48)); set(fore, -2.3, up ? -0.55 : (left ? 0.28 : 0));
         set(other, -0.6, -0.4); set(oFore, -2.1, -2.2);
         arm.rotation.z *= 1 - ext;
         set(legL, -0.5, -0.65); set(legR, 0.45, 0.55); set(legL.userData.knee, 0.6, 0.7); set(legR.userData.knee, 0.5, 0.15);
         set(capBody, -0.08, 0.28);
         var turn = (left ? 1 : -1) * capBody.scale.x;
-        capBody.rotation.y = turn * (-0.65 + 1.2 * ext) * load;
-        capBody.position.y -= 0.1 * load;
+        capBody.rotation.y = turn * (left ? (-1.05 + 1.65 * ext) : (-0.72 + 1.3 * ext)) * load;
+        capBody.rotation.x = up ? (-0.16 - 0.42 * ext) * load : (0.08 + 0.2 * ext) * load;
+        capBody.position.y += (up ? 0.12 : -0.1) * load;
         reach(fore, new THREE.Vector3(0, -0.29, 0), ext * load);
       } else {
         set(legR, -0.9, -1.75); set(legR.userData.knee, 2.3, 0);
@@ -3976,14 +3979,19 @@
     }
 
     // Il nemico colpito si piega all'indietro
+    // The animation overlay is invoked from draw() immediately before renderer.render().
+    // This wrapper now handles only camera framing; it no longer applies poses too early.
+    function combatPoseHook() {
+      warnEnemies();
+      runPose();
+      strikePose();
+      dodgePose();
+      bigStrike();
+      bendLimbs();
+      showStrike();
+    }
     var baseDraw = draw;
     draw = function() {
-      var bent = [];
-      enemies.forEach(function(e) {
-        var t = (performance.now() - (e.recoil || -1e9)) / 240;
-        if (t < 1) { var old = e.mesh.rotation.x, order = e.mesh.rotation.order; e.mesh.rotation.order = 'YXZ'; e.mesh.rotation.x = old - 0.65 * Math.sin(Math.PI * Math.sqrt(t)) * (e.isBoss ? 0.4 : 1); bent.push([e.mesh, old, order]); }
-      });
-      warnEnemies(); runPose(); strikePose(); dodgePose(); bigStrike(); bendLimbs(); showStrike();
       var now = performance.now(), step = Math.min(0.05, (now - lastDraw) / 1000); lastDraw = now;
       sideK += ((mode === 'PLAY' && now - lastFight < 900 ? 1 : 0) - sideK) * Math.min(1, step * 6);
       var pos = camera.position.clone(), rot = camera.quaternion.clone();
@@ -3996,7 +4004,6 @@
       if (mode !== 'PLAY') { if (danger) danger.style.opacity = 0; if (tut.box) tut.box.style.display = 'none'; }
       baseDraw.apply(this, arguments);
       camera.position.copy(pos); camera.quaternion.copy(rot);
-      bent.forEach(function(b) { b[0].rotation.x = b[1]; b[0].rotation.order = b[2]; });
     };
 
     // Arena più scura e sobria: i personaggi risaltano
