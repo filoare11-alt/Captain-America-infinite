@@ -664,11 +664,14 @@
       { id: 5, kind: 'doom',     name: 'DOTTOR DESTINO', sub: 'Armatura Latveria • Energia Arcana', color: 0x94a3b8, accent: 0x22c55e, trim: 0x15803d, scale: 1.86, hp: 740, blk: 0.55 },
       { id: 6, kind: 'ultron',   name: 'ULTRON',         sub: 'Corpo in Vibranio • Sciame Droni',  color: 0xcbd5e1, accent: 0xef4444, trim: 0x1e293b, scale: 2.02, hp: 920, blk: 0.45 }
     ];
+    var RANK = ['redskull', 'loki', 'hela', 'scarlet', 'doom', 'thanos', 'ultron'];
+    BOSSES.sort(function(a, b) { return RANK.indexOf(a.kind) - RANK.indexOf(b.kind); });
+    BOSSES.forEach(function(b, i) { b.id = i; b.rank = i; b.hp = Math.round(b.hp * (1.25 + i * 0.16)); });
     var STORY_MISSIONS = [
       { title: 'IL RISVEGLIO DI HYDRA', sub: "Ferma l'avanzata e raggiungi il comandante.", boss: 0 },
-      { title: 'IL TRADITORE DI ASGARD', sub: 'Sopravvivi alle illusioni e spezza il rituale.', boss: 2 },
-      { title: 'IL REGNO DEL CAOS', sub: 'Resisti alla magia e contrattacca.', boss: 4 },
-      { title: 'LATVERIA IN FIAMME', sub: 'Abbatti le difese del Dottor Destino.', boss: 5 },
+      { title: 'IL TRADITORE DI ASGARD', sub: 'Sopravvivi alle illusioni e spezza il rituale.', boss: 1 },
+      { title: 'IL REGNO DEL CAOS', sub: 'Resisti alla magia e contrattacca.', boss: 3 },
+      { title: 'LATVERIA IN FIAMME', sub: 'Abbatti le difese del Dottor Destino.', boss: 4 },
       { title: "L'ULTIMA MINACCIA", sub: 'Affronta la minaccia finale.', boss: 6 }
     ];
     var ENEMY_BLOCK_BASE = { hydra: 0.10, sniper: 0.12, drone: 0.18, support: 0.38, aegis: 0.58 };
@@ -2527,6 +2530,7 @@
       }
     }
     function spawnThunderStrike(x, z, power) {
+      if (curSkinDef.id !== 'endgame') { addRing(x, z, 0xfacc15, 3.2 * (power || 1), 0.45); spawnSparks(x, 0.3, z, 0xfde68a, 7); return; }
       var end = new THREE.Vector3(x, 0.15, z);
       drawBolt(new THREE.Vector3(x + (Math.random() - 0.5) * 1.6, 9, z + (Math.random() - 0.5) * 1.6), end, 0.11, 0.3, 1.5, 2);
       spawnSparks(x, 0.3, z, 0x93c5fd, 7);
@@ -2805,12 +2809,12 @@
       initWaveChallenge(false);
 
       var q = [], opener = 2, maxC = 3, reAt = 1, bSize = 2;
-      if (wave === 1) { q = ['hydra','hydra','hydra','hydra','hydra','hydra']; opener = 2; maxC = 3; reAt = 1; bSize = 2; }
-      else if (wave === 2) { q = ['hydra','aegis','hydra','hydra','aegis','hydra','hydra','hydra']; opener = 3; maxC = 3; reAt = 2; bSize = 2; }
-      else if (wave === 3) { q = ['hydra','aegis','sniper','hydra','hydra','sniper','aegis','hydra','sniper','hydra']; opener = 3; maxC = 4; reAt = 2; bSize = 2; }
-      else if (wave === 4) { q = ['hydra','aegis','sniper','drone','support','hydra','aegis','drone','sniper','hydra','support','hydra']; opener = 3; maxC = 4; reAt = 2; bSize = 2; }
+      if (wave === 1) { q = ['hydra','hydra','hydra']; opener = 2; maxC = 2; reAt = 1; bSize = 1; }
+      else if (wave === 2) { q = ['hydra','hydra','aegis','hydra']; opener = 2; maxC = 3; reAt = 2; bSize = 2; }
+      else if (wave === 3) { q = ['hydra','aegis','hydra','sniper','hydra','aegis']; opener = 3; maxC = 4; reAt = 2; bSize = 2; }
+      else if (wave === 4) { q = ['hydra','aegis','sniper','drone','hydra','support','aegis','hydra']; opener = 3; maxC = 4; reAt = 2; bSize = 2; }
       else {
-        var total = Math.round(10 + Math.min(20, wave * 1.35));
+        var total = Math.round(Math.min(30, 3 + wave * 1.4));
         var pool = ['hydra','hydra','aegis','sniper','drone','support'];
         for (var i = 0; i < total; i++) q.push(pool[(i + wave) % pool.length]);
         opener = wave >= 11 ? 4 : 3;
@@ -2889,13 +2893,25 @@
     }
     function damageEnemy(e, dmg, post, src, kb, lift) {
       if (e && e.alive && reads(e, src)) return;
+      if (e && e.alive && player.state === 'attack' && (src === 'MELEE' || src === 'HAMMER')) {
+        if (player.perfect) { dmg *= 1.3; post *= 1.2; if (!rhythm.paid) { rhythm.paid = true; perfectHit(e); } }
+        else if (player.comboIndex > 1) { dmg *= 0.45; post *= 0.25; kb = (kb || 0) * 0.25; lift = 0; }
+        dmg *= 1 + perks.melee;
+      }
+      if (src === 'SHIELD') dmg *= 1 + perks.shield;
       if (e.alive) {
         var mv0 = player.state === 'attack' && player.atkMove ? player.atkMove.id : '';
         if (/upper/.test(mv0)) lift = Math.max(lift || 0, 7);
         if (/slam|clash/.test(mv0)) kb = (kb || 4) * 1.4;
         if (mv0) spawnSparks(e.x, 1.3, e.z, 0xfff1c1, 7);
       }
-      if (e.alive && player.state === 'attack') impactFx(e.x, 1.35, e.z, curSkinDef.id === 'endgame' ? 0x60a5fa : 0xfacc15, dmg >= 40);
+      if (e.alive && player.state === 'attack') {
+        hitstopTimer = Math.max(hitstopTimer, dmg >= 40 ? 0.11 : 0.065); shake = Math.max(shake, dmg >= 40 ? 0.4 : 0.18);
+        e.recoil = performance.now(); flashEnemy(e); hitSound(src);
+      }
+      if (e.alive && src === 'SHIELD') hitSound(src);
+      var toP = Math.hypot(player.x - e.x, player.z - e.z) || 1;
+      if (e.alive && player.state === 'attack') impactFx(e.x + (player.x - e.x) / toP * 0.45, 1.45, e.z + (player.z - e.z) / toP * 0.45, curSkinDef.id === 'endgame' ? 0x60a5fa : 0xfacc15, dmg >= 40);
       if (!e || !e.alive) return;
       var fd = Math.round((e.staggerT > 0 ? dmg * 1.45 : dmg) * (curSkinDef.dmg || 1.0));
       if (src === 'MELEE' || src === 'HAMMER' || src === 'BREAK') {
@@ -2954,6 +2970,14 @@
     }
 
     function hurtPlayer(rawDmg, unblockable, applySlow) {
+      var boss = enemies.filter(function(o) { return o.alive && o.isBoss; })[0];
+      if (boss) rawDmg *= 1.1 + boss.bossDef.rank * 0.07 + (boss.enraged ? 0.15 : 0);
+      else rawDmg *= 0.95 + Math.min(0.5, waveNo * 0.05);
+      if (player.state === 'dodge' && performance.now() - rhythm.dodged > 900) {
+        rhythm.dodged = performance.now(); rhythm.next = true; slowTimer = Math.max(slowTimer, 0.55);
+        player.ult = Math.min(100, player.ult + 6);
+        spawnPop('SCHIVATA PERFETTA! CONTRATTACCA', '#67e8f9', player.x, 2.9, player.z);
+      }
       if (player.invulnT > 0) return;
       var dmg = Math.max(4, Math.round(rawDmg * curDiff().dmg)); 
       if (player.state === 'dodge') { if (unblockable) { slowTimer = 0.24; sfx.parry(); spawnPop('SCHIVATA!', '#34d399', player.x, 2.5, player.z); } return; }
@@ -3010,6 +3034,7 @@
     }
 
     function startComboMove(special, exTarget) {
+      player.perfect = rhythm.next; rhythm.next = false; rhythm.early = false; rhythm.paid = false;
       var list = shield.state === 'HAND' ? ((curSkinDef && curSkinDef.id === 'endgame') ? ENDGAME_COMBO : ARMED_COMBO) : BARE_COMBO;
       var move = null, idx = 0;
       if (special === 'EX' && exTarget) {
@@ -3033,7 +3058,18 @@
 
     function requestAttack(isBreak) {
       if (mode !== 'PLAY') return;
-      if (player.state === 'attack') { player.comboBuffered = true; return; }
+      if (performance.now() < rhythm.lock) return;
+      if (player.state === 'attack') {
+        var am = player.atkMove;
+        if (am && player.atkT < am.hitAt * 0.85) {
+          rhythm.early = true; rhythm.next = false; player.comboBuffered = false; player.comboIndex = 0;
+          rhythm.lock = performance.now() + (am.dur - player.atkT) * 1000 + 700;
+          spawnPop('SBILANCIATO!', '#f87171', player.x, 2.8, player.z); return;
+        }
+        if (am && !player.comboBuffered) { if (player.atkT < am.hitAt * 0.85) rhythm.early = true; else if (!rhythm.early && player.atkT <= am.hitAt + 0.2) rhythm.next = true; }
+        else if (am && player.atkT < am.hitAt) { rhythm.early = true; rhythm.next = false; }
+        player.comboBuffered = true; return;
+      }
       if (!isBreak) {
         var exT = findFinisherTarget();
         if (exT) { startComboMove('EX', exT); return; }
@@ -3078,6 +3114,8 @@
 
     function throwShield() {
       if (mode !== 'PLAY' || shield.state !== 'HAND') return;
+      if (performance.now() - rhythm.thrown < 1600) return;
+      rhythm.thrown = performance.now();
       var isHammer = curSkinDef && curSkinDef.id === 'endgame' && nextThrowHammer;
       var t = findBestTarget(28), dx = Math.sin(player.rot), dz = Math.cos(player.rot);
       if (t) { var tx = t.x - player.x, tz = t.z - player.z, d = Math.hypot(tx, tz) || 1; dx = tx / d; dz = tz / d; player.rot = Math.atan2(dx, dz); }
@@ -3132,7 +3170,7 @@
       if (Math.abs(crossP) < 1e-3) crossP = shield.vx * (-shield.z) - shield.vz * (-shield.x);
       shield.curveSign = crossP >= 0 ? 1 : -1;
     }
-    function guardDown() { if (mode !== 'PLAY') return; if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.15); } player.guarding = true; player.state = 'guard'; player.parryWin = curDiff().parry; document.getElementById('btn-guard').classList.add('holding'); }
+    function guardDown() { if (mode !== 'PLAY') return; if (player.state === 'attack') { player.atkMove = null; player.comboWindowTimer = Math.max(player.comboWindowTimer, 1.15); } player.guarding = true; player.state = 'guard'; player.parryWin = performance.now() - rhythm.guarded > 900 ? curDiff().parry : 0; rhythm.guarded = performance.now(); document.getElementById('btn-guard').classList.add('holding'); }
     function guardUp() { player.guarding = false; if (player.state === 'guard') player.state = 'idle'; document.getElementById('btn-guard').classList.remove('holding'); }
     function triggerDodge() {
       if (mode !== 'PLAY' || player.state === 'dodge' || player.dodgeCD > 0) return;
@@ -3317,7 +3355,7 @@
       [0.45, 0.8].forEach(function(r, i) {
         var m = new THREE.Mesh(new THREE.RingGeometry(r * 0.86, r, i ? 6 : 40), new THREE.MeshBasicMaterial({ color: i ? color : 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false }));
         m.position.set(x, y, z); m.lookAt(camera.position); scene.add(m);
-        slashes.push({ mesh: m, life: 0.2 + i * 0.08, max: 0.2 + i * 0.08, base: big ? 1.4 : 0.8 });
+        slashes.push({ mesh: m, life: 0.2 + i * 0.08, max: 0.2 + i * 0.08, base: big ? 0.9 : 0.5 });
       });
       var c = new THREE.Vector3(x, y, z), rt = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
       for (var i = 0, n = big ? 10 : 6; i < n; i++) {
@@ -3431,6 +3469,99 @@
         o.geometry.computeVertexNormals();
       });
     }
+    var rhythm = { lock: 0, guarded: 0, dodged: 0, thrown: 0, hurt: false, early: false, next: false, paid: false, streak: 0 };
+    var perks = { melee: 0, shield: 0, heal: 0, storm: 5 }, waveNo = 0, baseMaxHp = 0, lastHp = 0, atkBtn = null;
+    function perfectHit(e) {
+      rhythm.streak++;
+      spawnPop('PERFETTO x' + rhythm.streak, '#facc15', e.x, 2.7, e.z);
+      impactFx(e.x, 1.5, e.z, 0xfacc15, false);
+      if (perks.heal) player.hp = Math.min(player.maxHp, player.hp + perks.heal);
+      if (rhythm.streak % perks.storm === 0) {
+        spawnThunderStrike(e.x, e.z, 1.4); sfx.boom(); spawnPop('FURIA!', '#60a5fa', player.x, 3, player.z);
+        setTimeout(function() { if (e.alive) damageEnemy(e, 14, 10, 'ONDA', 4, 0); }, 0);
+      }
+    }
+    var PERKS = [
+      ['Cuore di soldato', '+10 salute massima', function() { player.maxHp += 10; player.hp = Math.min(player.maxHp, player.hp + 10); }],
+      ['Pugno d’acciaio', 'Colpi corpo a corpo +8%', function() { perks.melee += 0.08; }],
+      ['Vibranio affilato', 'Danni dello scudo +10%', function() { perks.shield += 0.1; }],
+      ['Seconda aria', 'Ogni colpo perfetto cura 1', function() { perks.heal = 1; }],
+      ['Tempesta', 'La Furia scatta ogni 4 perfetti', function() { perks.storm = 4; }],
+      ['Primo soccorso', 'Recuperi 30 di salute', function() { player.hp = Math.min(player.maxHp, player.hp + 30); }]
+    ];
+    function showPerks() {
+      var back = mode; mode = 'PERK'; joyMoveX = 0; joyMoveY = 0; player.guarding = false;
+      var box = document.createElement('div'); box.id = 'perk-box';
+      box.style.cssText = 'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:24px;background:rgba(8,10,26,.86)';
+      box.innerHTML = '<strong style="color:#facc15;font-size:22px;text-align:center">ONDATA ' + waveNo + ' · SCEGLI UN POTENZIAMENTO</strong>';
+      PERKS.slice().sort(function() { return Math.random() - 0.5; }).slice(0, 3).forEach(function(k) {
+        var b = document.createElement('button'); b.type = 'button'; b.className = 'card-item'; b.style.padding = '16px';
+        b.innerHTML = '<strong>' + k[0] + '</strong><small>' + k[1] + '</small>';
+        var ready = performance.now() + 600;
+        b.addEventListener('click', function() { if (performance.now() < ready) return; k[2](); box.remove(); mode = back; });
+        box.appendChild(b);
+      });
+      document.body.appendChild(box);
+    }
+    var baseStart = startRun;
+    startRun = function() {
+      if (!baseMaxHp) baseMaxHp = player.maxHp;
+      player.maxHp = baseMaxHp; perks = { melee: 0, shield: 0, heal: 0, storm: 5 }; waveNo = 0; rhythm.streak = 0;
+      applyTheme(save.theme);
+      baseStart.apply(this, arguments); lastHp = player.hp;
+      spawnPop('PREMI QUANDO IL TASTO BRILLA!', '#facc15', player.x, 3.2, player.z);
+    };
+    var baseSpawnWave = spawnWave;
+    spawnWave = function() {
+      baseSpawnWave.apply(this, arguments);
+      waveNo++;
+      var best = 1; try { best = +localStorage.getItem('sentinel-best') || 1; } catch (err) {}
+      if (waveNo > best) { try { localStorage.setItem('sentinel-best', waveNo); } catch (err) {} if (waveNo > 2) spawnPop('NUOVO RECORD!', '#4ade80', player.x, 3.4, player.z); }
+      else if (waveNo === 1 && best > 1) spawnPop('RECORD DA BATTERE: ONDATA ' + best, '#4ade80', player.x, 3.8, player.z);
+      if (waveNo > 1 && !rhythm.hurt) { player.hp = Math.min(player.maxHp, player.hp + 8); player.ult = Math.min(100, player.ult + 10); spawnPop('ONDATA IMPECCABILE! +8', '#facc15', player.x, 3, player.z); }
+      rhythm.hurt = false;
+      if (waveNo > 1) { var keys = Object.keys(THEMES); var pref = save.theme; applyTheme(keys[(keys.indexOf(pref) + waveNo - 1) % keys.length]); save.theme = pref; persist(); if ((waveNo - 1) % 3 === 0) showPerks(); }
+    };
+    var tut = { step: 0, box: null, walked: 0, x: null, z: 0 };
+    try { if (localStorage.getItem('sentinel-tutorial')) tut.step = 4; } catch (err) {}
+    var TUT = ['Muoviti con il joystick', 'Premi ATTACCA quando il tasto si illumina', 'Premi PARA appena prima del colpo nemico', 'Premi SCHIVA per toglierti di mezzo'];
+    var danger = null;
+    function helpTick() {
+      if (!danger) {
+        danger = document.createElement('div');
+        danger.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;box-shadow:inset 0 0 90px 24px rgba(220,38,38,.75);opacity:0;transition:opacity .25s';
+        document.body.appendChild(danger);
+      }
+      danger.style.opacity = mode === 'PLAY' && player.hp < player.maxHp * 0.3 ? 0.55 + 0.35 * Math.sin(performance.now() / 180) : 0;
+      if (tut.step > 3) { if (tut.box) { tut.box.remove(); tut.box = null; } return; }
+      if (!tut.box) {
+        tut.box = document.createElement('button'); tut.box.type = 'button';
+        tut.box.style.cssText = 'position:fixed;left:16px;right:16px;top:calc(env(safe-area-inset-top,0px) + 112px);z-index:7;padding:10px 12px;border-radius:12px;border:2px solid #facc15;background:rgba(19,22,43,.92);color:#fff;font-weight:800;font-size:14px';
+        tut.box.addEventListener('click', function() { finishTut(); });
+        document.body.appendChild(tut.box);
+      }
+      tut.box.style.display = mode === 'PLAY' ? 'block' : 'none';
+      var text = (tut.step + 1) + '/4 · ' + TUT[tut.step] + '  (tocca per saltare)';
+      if (tut.box.textContent !== text) tut.box.textContent = text;
+      if (tut.x !== null) tut.walked += Math.min(0.5, Math.hypot(player.x - tut.x, player.z - tut.z));
+      tut.x = player.x; tut.z = player.z;
+      var done = [tut.walked > 5, player.state === 'attack' && player.perfect, player.state === 'guard', player.state === 'dodge'][tut.step];
+      if (done) { tut.step++; if (tut.step > 3) finishTut(); }
+    }
+    function finishTut() { tut.step = 4; try { localStorage.setItem('sentinel-tutorial', '1'); } catch (err) {} if (tut.box) { tut.box.remove(); tut.box = null; } }
+    function rhythmTick() {
+      helpTick();
+      if (!atkBtn) atkBtn = Array.prototype.filter.call(document.querySelectorAll('.act-btn'), function(b) { return b.textContent.indexOf('ATTACCA') >= 0; })[0];
+      var am = player.atkMove, open = mode === 'PLAY' && player.state === 'attack' && am && !rhythm.early && !player.comboBuffered && player.atkT >= am.hitAt * 0.85 && player.atkT <= am.hitAt + 0.2;
+      if (atkBtn) atkBtn.style.filter = performance.now() < rhythm.lock ? 'grayscale(1) brightness(0.55)' : open ? 'brightness(1.6) drop-shadow(0 0 14px #facc15)' : '';
+      if (player.hp < lastHp) { rhythm.streak = 0; rhythm.hurt = true; }
+      lastHp = player.hp;
+    }
+    function flashEnemy(e) {
+      var mats = [];
+      e.mesh.traverse(function(o) { var m = o.material; if (m && m.emissive) { if (!m.userData.base) m.userData.base = m.emissive.clone(); m.emissive.setRGB(0.95, 0.95, 0.95); mats.push(m); } });
+      setTimeout(function() { mats.forEach(function(m) { m.emissive.copy(m.userData.base); }); }, 90);
+    }
     function armorUp(g, boss) {
       var sc = boss ? (boss.scale || 1.35) : 1;
       var tint = boss ? boss.accent : 0x3f6212;
@@ -3440,12 +3571,26 @@
       var plate = muscle([[1.14, 0.29], [1.3, 0.34], [1.5, 0.45], [1.66, 0.42], [1.74, 0.24]], metal); plate.scale.set(sc, sc, sc * 0.78); g.add(plate);
       add(g, new THREE.OctahedronGeometry(0.11 * sc), glow, 0, 1.5 * sc, 0.37 * sc);
       [-1, 1].forEach(function(d) { add(g, new THREE.BoxGeometry(0.17 * sc, 0.34 * sc, 0.08 * sc), cloth, d * 0.2 * sc, 0.84 * sc, 0.25 * sc).rotation.z = d * 0.14; });
+      var skin = muscle([[1.68 * sc, 0.2 * sc], [1.76 * sc, 0.12 * sc], [1.86 * sc, 0.095 * sc]], metal); g.add(skin);
+      [-1, 1].forEach(function(d) { add(g, new THREE.SphereGeometry(1, 16, 12), metal, d * 0.4 * sc, 1.64 * sc, 0, 0.19 * sc, 0.15 * sc, 0.17 * sc).rotation.z = -d * 0.45; });
       if (!boss) return;
+      var gold = new THREE.MeshStandardMaterial({ color: 0xd6a84b, metalness: 0.9, roughness: 0.25 });
+      [-1, 1].forEach(function(d) {
+        for (var n = 0; n < 3; n++) {
+          var pl = add(g, new THREE.SphereGeometry(1, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), n ? metal : gold, d * (0.5 + n * 0.07) * sc, (1.74 - n * 0.09) * sc, 0, (0.25 - n * 0.03) * sc, 0.16 * sc, (0.24 - n * 0.02) * sc);
+          pl.rotation.z = -d * (0.3 + n * 0.22);
+        }
+      });
+      add(g, new THREE.TorusGeometry(0.34 * sc, 0.035 * sc, 8, 32), gold, 0, 1.08 * sc, 0, 1, 0.8, 1).rotation.x = Math.PI / 2;
       [-1, 1].forEach(function(d) {
         for (var j = 0; j < 3; j++) add(g, new THREE.ConeGeometry(0.075 * sc, (0.42 - j * 0.09) * sc, 6), cloth, d * (0.5 + j * 0.13) * sc, (1.92 - j * 0.1) * sc, -0.06).rotation.z = -d * (0.3 + j * 0.3);
       });
       var aura = add(g, new THREE.RingGeometry(0.95 * sc, 1.15 * sc, 8, 1), new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }), 0, 0.05, 0);
       aura.rotation.x = -Math.PI / 2; aura.castShadow = false; g.userData.aura = aura;
+      for (var c = 0; c < 4 + boss.rank; c++) {
+        var an = c / (4 + boss.rank) * Math.PI * 2;
+        add(aura, new THREE.OctahedronGeometry(0.09 * sc), glow, Math.cos(an) * 1.05 * sc, Math.sin(an) * 1.05 * sc, (0.7 + (c % 3) * 0.45) * sc, 0.7, 0.7, 1.8);
+      }
     }
     function inkOutline(root, t) {
       var list = [];
@@ -3476,7 +3621,7 @@
         add(low, ball, cMats.s, 0, -0.36, 0.25, 0.115, 0.07, 0.09);
       });
     })();
-    inkOutline(capRoot, 0.011);
+    inkOutline(capRoot, 0.016);
 
     // === Luce di bordo, trama della tuta, dettagli ===
     function rimGlow(root, hex, power) {
@@ -3487,10 +3632,17 @@
         m.userData.rim = true;
         m.onBeforeCompile = function(sh) {
           sh.uniforms.rimC = { value: c };
-          sh.fragmentShader = 'uniform vec3 rimC;\n' + sh.fragmentShader.replace('#include <dithering_fragment>',
-            '#include <dithering_fragment>\n gl_FragColor.rgb += rimC * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0) * ' + power.toFixed(2) + ';');
+          sh.fragmentShader = 'uniform vec3 rimC;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>', [
+            'float nl = dot(normal, normalize(vec3(-0.45, 0.65, 0.6)));',
+            'float mid = smoothstep(-0.04, 0.04, nl), hi = smoothstep(0.55, 0.61, nl);',
+            'vec3 cel = diffuseColor.rgb * mix(vec3(0.34, 0.34, 0.52), vec3(0.92), mid) * (1.0 + 0.3 * hi);',
+            'cel += vec3(0.22) * smoothstep(0.93, 0.95, nl);',
+            'cel += rimC * smoothstep(0.62, 0.68, 1.0 - abs(dot(normal, normalize(vViewPosition)))) * ' + (power * 0.9).toFixed(2) + ';',
+            'gl_FragColor.rgb = cel + totalEmissiveRadiance;',
+            '#include <tonemapping_fragment>'
+          ].join('\n'));
         };
-        m.customProgramCacheKey = function() { return 'rim' + power; };
+        m.customProgramCacheKey = function() { return 'cel' + power; };
         m.needsUpdate = true;
       });
     }
@@ -3547,15 +3699,22 @@
 
     // === Colpi più fisici ===
     function combatFeel(dt) {
-      enemies.forEach(function(e) { if (e.aura) { e.aura.rotation.z += dt * 0.8; } });
+      enemies.forEach(function(e) {
+        if (e.alive && !e.isBoss && !(e.staggerT > 0)) e.atkCD -= dt * Math.min(0.5, Math.max(0, waveNo - 2) * 0.06);
+        if (e.aura) e.aura.rotation.z += dt * (e.enraged ? 2.6 : 0.8);
+        if (!e.alive || !e.isBoss) return;
+        if (!e.enraged && e.hp < e.maxHp * 0.5) { e.enraged = true; spawnPop('FASE 2: FURIOSO!', '#f87171', e.x, 3.6, e.z); addRing(e.x, e.z, 0xff3b30, 7, 0.7); shake = 0.6; sfx.boom(); }
+        if (!(e.staggerT > 0)) e.atkCD -= dt * (e.bossDef.rank * 0.09 + (e.enraged ? 0.7 : 0.15));
+      });
       motes.rotation.y += dt * 0.02; blob.position.set(player.x, 0.04, player.z);
       var m = player.atkMove;
+      if (m && !/finisher|slam|clash/.test(m.id) && m.range > 2.7) m.range = 2.7;
       if (player.state !== 'attack' || !m || m.id === 'finisher' || player.atkT > m.hitAt) return;
       var t = findNearestEnemy(player.x, player.z); if (!t) return;
       var dx = t.x - player.x, dz = t.z - player.z, d = Math.hypot(dx, dz);
       if (d > 6.5) return;
       player.rot += normAngle(Math.atan2(dx, dz) - player.rot) * Math.min(1, dt * 18);
-      if (d > 1.9) { var stp = Math.min(d - 1.9, dt * 20); player.x += dx / d * stp; player.z += dz / d * stp; afterFx(dt); }
+      var gap = t.isBoss ? 1.7 : 1.15; if (d > gap) { var stp = Math.min(d - gap, dt * 20); player.x += dx / d * stp; player.z += dz / d * stp; afterFx(dt); }
     }
     var dashT = 0;
     function afterFx(dt) {
@@ -3602,7 +3761,7 @@
       soften(capRoot);
       var neck = muscle([[1.78, 0.19], [1.86, 0.12], [1.97, 0.11]], cMats.p); capBody.add(neck);
       var hips = add(capBody, new THREE.SphereGeometry(1, 24, 16), cMats.p, 0, 0.95, -0.01, 0.285, 0.15, 0.2);
-      inkOutline(torso, 0.012); rimGlow(hips, 0x8fd0ff, 0.4);
+      inkOutline(torso, 0.016); rimGlow(hips, 0x8fd0ff, 0.4);
     })();
 
     // Luce con più contrasto: volumi leggibili invece di un velo chiaro
@@ -3615,11 +3774,249 @@
     });
     torsoMat.bumpScale = 0.045; torsoMat.needsUpdate = true;
     var trap = muscle([[1.75, 0.3], [1.82, 0.19], [1.93, 0.095]], cMats.p); trap.scale.z = 0.66; capBody.add(trap);
-    [head, helmet, backCowl].forEach(function(o) { o.scale.setScalar(0.93); });
+    [head, helmet, backCowl].forEach(function(o) { o.scale.setScalar(0.88); });
+    [armL, armR].forEach(function(a) { a.position.x *= 0.93; add(a, new THREE.SphereGeometry(1, 20, 14), cMats.p, -Math.sign(a.position.x) * 0.045, 0.03, 0, 0.16, 0.12, 0.14).rotation.z = Math.sign(a.position.x) * 0.5; });
+    [-1, 1].forEach(function(d) { add(capBody, new THREE.SphereGeometry(1, 20, 14), cMats.p, d * 0.115, 0.93, -0.08, 0.15, 0.14, 0.14); });
     var blob = new THREE.Mesh(new THREE.CircleGeometry(0.85, 32), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, function(g) {
       var gr = g.createRadialGradient(32, 32, 4, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     }), transparent: true, depthWrite: false }));
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.04; scene.add(blob);
+
+    capBody.children.forEach(function(o) { if (o !== legL && o !== legR) o.position.y += 0.15; });
+    [legL, legR].forEach(function(l) { l.position.y += 0.16; l.scale.set(0.94, 1.18, 0.94); });
+    [armL, armR].forEach(function(a) { a.position.x *= 1.04; a.scale.set(1.04, 1.08, 1.04); });
+
+    // Braccia e gambe in un pezzo unico, che si piega a gomito e ginocchio
+    var flex = [];
+    function seamless(root, joint, mid, pts) {
+      root.children.forEach(function(o) { if (o.isMesh) o.visible = false; });
+      mid.children.forEach(function(o) { if (o.isMesh && o.position.y === 0) o.visible = false; });
+      var m = muscle(pts, cMats.p); root.add(m); inkOutline(m, 0.014); m.frustumCulled = false;
+      m.children.forEach(function(c) { c.frustumCulled = false; });
+      flex.push({ geo: m.geometry, base: m.geometry.attributes.position.array.slice(), mid: mid, joint: joint, last: null });
+    }
+    [armL, armR].forEach(function(a) { seamless(a, -0.24, a.userData.fore, [[-0.46,0.088],[-0.37,0.128],[-0.27,0.102],[-0.21,0.108],[-0.13,0.142],[-0.05,0.122],[0.03,0.17],[0.11,0.13],[0.15,0.01]]); });
+    [legL, legR].forEach(function(l) { seamless(l, -0.45, l.userData.knee, [[-0.66,0.105],[-0.57,0.14],[-0.45,0.12],[-0.34,0.138],[-0.2,0.18],[-0.06,0.182],[0.08,0.13],[0.14,0.01]]); });
+    function bendLimbs() {
+      flex.forEach(function(f) {
+        var bend = f.mid.rotation.x; if (f.last !== null && Math.abs(bend - f.last) < 0.005) return; f.last = bend;
+        var v = f.geo.attributes.position.array, b = f.base;
+        for (var i = 0; i < v.length; i += 3) {
+          var w = Math.max(0, Math.min(1, (f.joint + 0.1 - b[i + 1]) / 0.2)); w = w * w * (3 - 2 * w);
+          var c = Math.cos(bend * w), sn = Math.sin(bend * w), y = b[i + 1] - f.joint, z = b[i + 2];
+          v[i + 1] = f.joint + y * c - z * sn; v[i + 2] = y * sn + z * c;
+        }
+        f.geo.attributes.position.needsUpdate = true; f.geo.computeVertexNormals();
+      });
+    }
+
+    // Telecamera di lato in combattimento e scia sulla parte che colpisce
+    var sideK = 0, lastFight = -1e9, limbPrev = null, lastDraw = performance.now(), UP = new THREE.Vector3(0, 1, 0);
+    function showStrike() {
+      var m = player.atkMove; if (mode !== 'PLAY' || player.state !== 'attack' || !m) { limbPrev = null; return; }
+      lastFight = performance.now();
+      var p = player.atkT / m.dur, hp = m.hitAt / m.dur;
+      if (p < hp * 0.6 || p > hp + 0.3) { limbPrev = null; return; }
+      var kick = /^(spin|bspin|bknee|drop)$/.test(m.id);
+      var part = kick ? legR.userData.knee : /sweep|tornado/.test(m.id) ? armL.userData.fore : armR.userData.fore;
+      capRoot.updateMatrixWorld(true);
+      var cur = part.localToWorld(new THREE.Vector3(0, kick ? -0.36 : -0.29, kick ? 0.2 : 0));
+      if (limbPrev && limbPrev.distanceTo(cur) < 2) { addRibbon([limbPrev, cur], 0.14, 0xffffff, 0.55, 0.12, true); }
+      limbPrev = cur;
+    }
+
+    // Corsa: falcata ampia, ginocchia che si piegano, braccia in opposizione
+    var runPh = 0, runK = 0, runX = 0, runZ = 0, runT = performance.now();
+    function runPose() {
+      var now = performance.now(), dt = Math.max(0.001, Math.min(0.05, (now - runT) / 1000)); runT = now;
+      var dist = Math.hypot(player.x - runX, player.z - runZ); runX = player.x; runZ = player.z;
+      var moving = mode === 'PLAY' && player.state !== 'attack' && player.state !== 'dodge' && player.state !== 'guard' && dist < 1 && dist / dt > 0.8;
+      runK += ((moving ? 1 : 0) - runK) * Math.min(1, dt * 14);
+      if (runK < 0.02 || player.state === 'attack' || player.state === 'guard' || player.state === 'dodge') return;
+      runPh += dt * 11.5;
+      var sn = Math.sin(runPh), cs = Math.cos(runPh), k = runK;
+      function mix(obj, to) { obj.rotation.x += (to - obj.rotation.x) * k; }
+      mix(legL, sn * 0.95); mix(legR, -sn * 0.95);
+      mix(legL.userData.knee, 0.2 + 1.5 * Math.max(0, -cs)); mix(legR.userData.knee, 0.2 + 1.5 * Math.max(0, cs));
+      mix(armL, -sn * 0.9); mix(armR, sn * 0.9);
+      mix(armL.userData.fore, -1.35); mix(armR.userData.fore, -1.35);
+      mix(capBody, 0.24);
+      capBody.position.y += (Math.abs(cs) * 0.11 - 0.04) * k;
+    }
+
+    // Pugni e calci veri: carica, distensione completa, rientro
+    function strikePose() {
+      var m = player.atkMove; if (mode !== 'PLAY' || player.state !== 'attack' || !m) return;
+      var kick = /^(spin|bspin|bknee|drop)$/.test(m.id), punch = /^(jab|bjab|bhook|upper)$/.test(m.id);
+      if (!kick && !punch) return;
+      var p = Math.min(1, player.atkT / m.dur), hp = Math.max(0.2, Math.min(0.7, m.hitAt / m.dur)), load, ext;
+      if (p < hp * 0.6) { load = p / (hp * 0.6); ext = 0; }
+      else if (p < hp) { load = 1; ext = Math.pow((p - hp * 0.6) / (hp * 0.4), 2); }
+      else if (p < hp + 0.3) { load = 1; ext = 1; }
+      else { load = ext = Math.max(0, 1 - (p - hp - 0.3) / (0.7 - hp)); }
+      function set(obj, chamber, hit) { var t = chamber + (hit - chamber) * ext; obj.rotation.x += (t - obj.rotation.x) * load; }
+      var fa = armR.userData.fore, fo = armL.userData.fore;
+      if (punch) {
+        var up = m.id === 'upper', left = m.id === 'bhook';
+        var arm = left ? armL : armR, fore = left ? fo : fa, other = left ? armR : armL, oFore = left ? fa : fo;
+        set(arm, 0.95, up ? -2.3 : -1.32); set(fore, -2.3, up ? -0.7 : 0);
+        set(other, -0.6, -0.4); set(oFore, -2.1, -2.2);
+        arm.rotation.z *= 1 - ext;
+        set(legL, -0.5, -0.65); set(legR, 0.45, 0.55); set(legL.userData.knee, 0.6, 0.7); set(legR.userData.knee, 0.5, 0.15);
+        set(capBody, -0.08, 0.28);
+        var turn = (left ? 1 : -1) * capBody.scale.x;
+        capBody.rotation.y = turn * (-0.65 + 1.2 * ext) * load;
+        capBody.position.y -= 0.1 * load;
+        reach(fore, new THREE.Vector3(0, -0.29, 0), ext * load);
+      } else {
+        set(legR, -0.9, -1.75); set(legR.userData.knee, 2.3, 0);
+        set(legL, 0.1, 0.2); set(legL.userData.knee, 0.3, 0.15);
+        set(armL, -0.8, -0.3); set(fo, -1.9, -1.4); set(armR, -0.4, 0.7); set(fa, -1.8, -0.5);
+        set(capBody, 0.12, -0.6);
+        capBody.rotation.y = capBody.scale.x * (0.45 - 0.9 * ext) * load;
+        reach(legR.userData.knee, new THREE.Vector3(0, -0.36, 0.2), ext * load);
+      }
+    }
+
+    // Stile fumetto: il pugno o il piede che colpisce si ingrandisce
+    function swellEnd(group, limit, k) {
+      group.children.forEach(function(o) {
+        if (!o.isMesh || !o.visible || o.position.y > limit) return;
+        if (!o.userData.s0) o.userData.s0 = o.scale.clone();
+        o.scale.copy(o.userData.s0).multiplyScalar(k);
+      });
+    }
+    function bigStrike() {
+      var m = player.atkMove, on = mode === 'PLAY' && player.state === 'attack' && m;
+      var k = on ? Math.sin(Math.PI * Math.max(0, Math.min(1, (player.atkT / m.dur - m.hitAt / m.dur * 0.5) / 0.55))) : 0;
+      var kick = on && /^(spin|bspin|bknee|drop)$/.test(m.id), punch = on && /^(jab|bjab|bhook|upper)$/.test(m.id), left = on && m.id === 'bhook';
+      swellEnd(armR.userData.fore, -0.1, 1 + (punch && !left ? 0.22 * k : 0));
+      swellEnd(armL.userData.fore, -0.1, 1 + (punch && left ? 0.22 * k : 0));
+      swellEnd(legR.userData.knee, -0.2, 1 + (kick ? 0.18 * k : 0));
+    }
+
+    // Schivata: capriola raccolta, sagome azzurre e polvere
+    var rollFrom = 0, ghostAt = 0, wasDodge = false;
+    var ghostMat = new THREE.MeshBasicMaterial({ color: 0x60d8ff, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending });
+    function ghost() {
+      var g = new THREE.Group(); capRoot.updateMatrixWorld(true);
+      capRoot.traverseVisible(function(o) {
+        if (!o.isMesh || o.userData.ink || o.material.transparent) return;
+        var c = new THREE.Mesh(o.geometry, ghostMat); c.matrixAutoUpdate = false; c.matrix.copy(o.matrixWorld); g.add(c);
+      });
+      scene.add(g); setTimeout(function() { scene.remove(g); }, 170);
+    }
+    function dodgePose() {
+      var on = mode === 'PLAY' && player.state === 'dodge', now = performance.now();
+      if (on && !wasDodge) { rollFrom = now; spawnSparks(player.x, 0.15, player.z, 0xcbd5e1, 7); }
+      wasDodge = on; if (!on) return;
+      var t = Math.min(1, (now - rollFrom) / 340), th = Math.PI * 2 * t * t * (3 - 2 * t), tuck = Math.sin(Math.PI * t);
+      capBody.rotation.set(th, 0, 0);
+      capBody.position.set(0, 1.15 * (1 - Math.cos(th)) - 0.45 * tuck, -1.15 * Math.sin(th));
+      [legL, legR].forEach(function(l) { l.rotation.x = -1.7 * tuck; l.userData.knee.rotation.x = 2.3 * tuck; });
+      [armL, armR].forEach(function(a) { a.rotation.x = -1.1 * tuck; a.userData.fore.rotation.x = -1.8 * tuck; });
+      if (now - ghostAt > 70) { ghostAt = now; ghost(); }
+    }
+
+    // Il corpo avanza quanto serve perché pugno o piede tocchino il nemico
+    function reach(part, tip, k) {
+      var t = findNearestEnemy(player.x, player.z); if (!t || k <= 0) return;
+      var dist = Math.hypot(t.x - player.x, t.z - player.z); if (dist > 3) return;
+      capRoot.updateMatrixWorld(true);
+      var end = part.localToWorld(tip);
+      var along = (end.x - player.x) * Math.sin(player.rot) + (end.z - player.z) * Math.cos(player.rot);
+      var need = Math.max(-0.15, Math.min(1.1, dist - (t.isBoss ? 0.75 : 0.4) - along));
+      capBody.position.z += need / capRoot.scale.z * k;
+    }
+
+    // Suoni distinti per ogni tipo di colpo
+    var noiseBuf = null, lastHitSnd = 0;
+    function noise(freq, dur, vol) {
+      if (sfx.muted || !sfx.ctx) return;
+      try {
+        var c = sfx.ctx;
+        if (!noiseBuf) { noiseBuf = c.createBuffer(1, c.sampleRate * 0.3, c.sampleRate); var d = noiseBuf.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+        var n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime;
+        n.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.9;
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        n.connect(f); f.connect(g); g.connect(sfx.filter); n.start(t); n.stop(t + dur);
+      } catch (err) {}
+    }
+    function hitSound(src) {
+      var m = player.atkMove, id = m ? m.id : '', now = performance.now();
+      if (now - lastHitSnd < 70) return;
+      lastHitSnd = now;
+      if (src === 'SHIELD' || /sweep|tornado|clash/.test(id)) { sfx.tone(880, 0.22, 'triangle', 0.14, 620); sfx.tone(1320, 0.16, 'sine', 0.08, 990); noise(3200, 0.07, 0.25); }
+      else if (/^h|slam/.test(id)) { sfx.tone(95, 0.3, 'sine', 0.3, 40); noise(500, 0.18, 0.5); sfx.tone(420, 0.12, 'square', 0.05, 180); }
+      else if (/spin|drop|bknee/.test(id)) { sfx.tone(150, 0.18, 'sine', 0.3, 50); noise(800, 0.12, 0.55); }
+      else { sfx.tone(220, 0.09, 'sine', 0.22, 80); noise(1600, 0.07, 0.5); }
+    }
+
+    // Avviso d'attacco sul corpo del nemico: giallo si para, rosso si schiva
+    function warnEnemies() {
+      enemies.forEach(function(e) {
+        var on = e.alive && e.teleT > 0 && !(e.staggerT > 0);
+        if (!on) { e.warned = false; if (!e.lit) return; }
+        var red = e.teleType === 'RED', k = on ? 1 - Math.min(1, e.teleT / (e.teleMax || 0.56)) : 0;
+        var pulse = on ? 0.2 + 0.6 * k * k : 0;
+        e.mesh.traverse(function(o) {
+          var m = o.material; if (!m || !m.emissive) return;
+          if (!m.userData.base) m.userData.base = m.emissive.clone();
+          m.emissive.copy(m.userData.base); if (on) { m.emissive.r += pulse; if (!red) m.emissive.g += pulse * 0.75; }
+        });
+        e.lit = on;
+        if (on && !e.warned && e.teleT < 0.3) { e.warned = true; spawnPop(red ? 'SCHIVA!' : 'PARA!', red ? '#ef4444' : '#facc15', e.x, e.isBoss ? 4 : 2.9, e.z); }
+      });
+    }
+
+    // Il nemico colpito si piega all'indietro
+    var baseDraw = draw;
+    draw = function() {
+      var bent = [];
+      enemies.forEach(function(e) {
+        var t = (performance.now() - (e.recoil || -1e9)) / 240;
+        if (t < 1) { var old = e.mesh.rotation.x, order = e.mesh.rotation.order; e.mesh.rotation.order = 'YXZ'; e.mesh.rotation.x = old - 0.65 * Math.sin(Math.PI * Math.sqrt(t)) * (e.isBoss ? 0.4 : 1); bent.push([e.mesh, old, order]); }
+      });
+      warnEnemies(); runPose(); strikePose(); dodgePose(); bigStrike(); bendLimbs(); showStrike();
+      var now = performance.now(), step = Math.min(0.05, (now - lastDraw) / 1000); lastDraw = now;
+      sideK += ((mode === 'PLAY' && now - lastFight < 900 ? 1 : 0) - sideK) * Math.min(1, step * 6);
+      var pos = camera.position.clone(), rot = camera.quaternion.clone();
+      if (sideK > 0.01 && mode === 'PLAY') {
+        var pivot = new THREE.Vector3(player.x, pos.y, player.z);
+        camera.position.sub(pivot).applyAxisAngle(UP, 1.15 * sideK).multiplyScalar(1 - 0.16 * sideK).add(pivot);
+        camera.position.y = pos.y - 0.8 * sideK;
+        camera.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, 1.15 * sideK));
+      }
+      if (mode !== 'PLAY') { if (danger) danger.style.opacity = 0; if (tut.box) tut.box.style.display = 'none'; }
+      baseDraw.apply(this, arguments);
+      camera.position.copy(pos); camera.quaternion.copy(rot);
+      bent.forEach(function(b) { b[0].rotation.x = b[1]; b[0].rotation.order = b[2]; });
+    };
+
+    // Arena più scura e sobria: i personaggi risaltano
+    scene.traverse(function(o) {
+      var m = o.material, q = o;
+      while (q) { if (q === capRoot || q === decor) return; q = q.parent; }
+      if (o.isMesh && m && m.color && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) && !m.userData.dim) { m.userData.dim = true; m.color.multiplyScalar(0.55); }
+    });
+
+    var slowed = new Set();
+    var baseCombo = startComboMove;
+    startComboMove = function() {
+      baseCombo.apply(this, arguments);
+      var m = player.atkMove; if (m && !slowed.has(m) && m.id !== 'finisher') { slowed.add(m); m.dur *= 1.22; m.hitAt *= 1.22; }
+    };
+
+    // Spalle raccordate al busto: stesso materiale e nessun contorno sulla giuntura
+    var shoulderGeo = new THREE.SphereGeometry(1, 28, 20);
+    [armL, armR].forEach(function(a) {
+      var d = Math.sign(a.position.x), x = a.position.x, y = a.position.y;
+      add(a, shoulderGeo, cMats.p, -d * 0.035, 0, 0, 0.175, 0.165, 0.16);
+      var from = new THREE.Vector3(d * 0.08, y + 0.2, -0.025), to = new THREE.Vector3(x - d * 0.02, y + 0.035, 0), dir = to.clone().sub(from), len = dir.length();
+      var bridge = muscle([[-len / 2 - 0.03, 0.01], [-len / 2, 0.1], [0, 0.12], [len / 2, 0.135], [len / 2 + 0.06, 0.01]], cMats.p);
+      bridge.position.copy(from).add(to).multiplyScalar(0.5); bridge.quaternion.setFromUnitVectors(UP, dir.normalize()); bridge.scale.z = 1.05; capBody.add(bridge);
+      add(capBody, shoulderGeo, cMats.p, x - d * 0.17, y - 0.09, 0, 0.17, 0.17, 0.15);
+    });
 
     var lastT = performance.now();
     function findNearestEnemy(x, z) {
@@ -3849,7 +4246,7 @@
 
           if (m.id === 'finisher' && player.exTarget && player.exTarget.alive && p < hp) {
             var fdx = player.exTarget.x - player.x, fdz = player.exTarget.z - player.z, fd2 = Math.hypot(fdx, fdz) || 1;
-            var stopD = player.exTarget.isBoss ? 2.4 : 1.8;
+            var stopD = player.exTarget.isBoss ? 1.8 : 1.25;
             if (fd2 > stopD) {
               var stepGo = Math.min(fd2 - stopD, 22 * dt);
               player.x += (fdx / fd2) * stepGo;
@@ -3859,7 +4256,7 @@
           } else if (p < hp) {
             var lt = findSingleMeleeTarget(7.0);
             if (lt) { var lx = lt.x - player.x, lz = lt.z - player.z, ld = Math.hypot(lx, lz);
-              if (ld > 1.55) { var go = Math.min(ld - 1.55, 24 * dt); player.x += lx / ld * go; player.z += lz / ld * go; player.rot = Math.atan2(lx, lz); player.locked = lt; } }
+              var near = lt.isBoss ? 1.7 : 1.15; if (ld > near) { var go = Math.min(ld - near, 24 * dt); player.x += lx / ld * go; player.z += lz / ld * go; player.rot = Math.atan2(lx, lz); player.locked = lt; } }
           }
           var shouldHit = (m.hits === 2) ? ((player.atkHitsDone === 0 && player.atkT >= m.hitAt) || (player.atkHitsDone === 1 && player.atkT >= m.hitAt + 0.16)) : (player.atkHitsDone === 0 && player.atkT >= m.hitAt);
           if (shouldHit) {
@@ -3970,7 +4367,7 @@
         }
 
         blockRing.children[0].visible = blockRingT > 0; blockRing.children[0].rotation.z += dt * 6;
-        combatFeel(dt);
+        combatFeel(dt); rhythmTick();
         poseGear(1 - Math.exp(-rawDt * 24));
         if (player.state === 'attack' && player.atkMove) { var am = player.atkMove; swingTrail(am, Math.min(1, player.atkT / am.dur), Math.min(0.8, Math.max(0.2, am.hitAt / am.dur))); }
         if (player.guarding && blockRingT > 0.165) spawnSparks(player.x + Math.sin(player.rot) * 0.9, 1.45, player.z + Math.cos(player.rot) * 0.9, 0xfacc15, 7);
